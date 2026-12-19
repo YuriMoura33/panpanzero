@@ -1,0 +1,88 @@
+"""Tabelas do banco de dados.
+
+Os tipos são genéricos para funcionar no PostgreSQL e no SQLite. Toda mudança
+aqui precisa de uma migração em `migrations/versions/` (os testes conferem).
+"""
+
+from datetime import UTC, date, datetime
+
+from sqlalchemy import JSON, Date, DateTime, Dialect, MetaData, String, Text
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.types import TypeDecorator
+
+
+class DataHoraUTC(TypeDecorator[datetime]):
+    """Data e hora sempre em UTC e sempre com fuso, inclusive no SQLite."""
+
+    impl = DateTime(timezone=True)
+    cache_ok = True
+
+    def process_bind_param(self, value: datetime | None, dialect: Dialect) -> datetime | None:
+        if value is None:
+            return None
+        if value.tzinfo is None:
+            raise ValueError("datas e horas precisam ter fuso horário")
+        value = value.astimezone(UTC)
+        return value.replace(tzinfo=None) if dialect.name == "sqlite" else value
+
+    def process_result_value(self, value: datetime | None, dialect: Dialect) -> datetime | None:
+        if value is None:
+            return None
+        return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
+
+
+class Base(DeclarativeBase):
+    metadata = MetaData(
+        naming_convention={
+            "ix": "ix_%(column_0_label)s",
+            "uq": "uq_%(table_name)s_%(column_0_name)s",
+            "ck": "ck_%(table_name)s_%(constraint_name)s",
+            "fk": "fk_%(table_name)s_%(column_0_name)s_%(referred_table_name)s",
+            "pk": "pk_%(table_name)s",
+        }
+    )
+
+
+class ExecucaoColeta(Base):
+    """Registro de cada coleta: alimenta o painel de proveniência e frescor."""
+
+    __tablename__ = "execucao_coleta"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    fonte: Mapped[str] = mapped_column(String(64), index=True)
+    iniciada_em: Mapped[datetime] = mapped_column(DataHoraUTC())
+    concluida_em: Mapped[datetime] = mapped_column(DataHoraUTC())
+    status: Mapped[str] = mapped_column(String(16))  # "sucesso" ou "falha"
+    versao_fonte: Mapped[str | None] = mapped_column(String(64))
+    itens_lidos: Mapped[int] = mapped_column(default=0)
+    itens_novos: Mapped[int] = mapped_column(default=0)
+    itens_atualizados: Mapped[int] = mapped_column(default=0)
+    itens_rejeitados: Mapped[int] = mapped_column(default=0)
+    erro: Mapped[str | None] = mapped_column(Text)
+
+
+class VulnerabilidadeExplorada(Base):
+    """Vulnerabilidade com exploração ativa confirmada (catálogo CISA KEV)."""
+
+    __tablename__ = "vulnerabilidade_explorada"
+
+    cve_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    fornecedor: Mapped[str] = mapped_column(Text)
+    produto: Mapped[str] = mapped_column(Text)
+    nome: Mapped[str] = mapped_column(Text)
+    descricao: Mapped[str] = mapped_column(Text)
+    acao_requerida: Mapped[str] = mapped_column(Text)
+    data_inclusao: Mapped[date] = mapped_column(Date, index=True)
+    prazo: Mapped[date] = mapped_column(Date)
+    # True: uso em campanha de ransomware confirmado pela CISA.
+    # False: a CISA não tem confirmação (não significa "nunca usado").
+    uso_ransomware_conhecido: Mapped[bool | None]
+    # Exige triagem forense segundo a BOD 26-04 da CISA.
+    triagem_forense: Mapped[bool | None]
+    notas: Mapped[str] = mapped_column(Text, default="")
+    cwes: Mapped[list[str]] = mapped_column(JSON, default=list)
+    # False quando a CISA retira a entrada do catálogo (mantemos o histórico).
+    presente_no_catalogo: Mapped[bool] = mapped_column(default=True)
+    versao_catalogo: Mapped[str] = mapped_column(String(64))
+    primeira_coleta_em: Mapped[datetime] = mapped_column(DataHoraUTC())
+    atualizado_em: Mapped[datetime] = mapped_column(DataHoraUTC())

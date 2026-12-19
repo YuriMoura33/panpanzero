@@ -149,7 +149,7 @@ Conferido na documentação oficial da Oracle (Always Free Resources) em 19/12/2
 | Fase | Entrega |
 |---|---|
 | **0 — Fundação** | Repositório, governança, CI, ADRs, esqueleto Compose rodando localmente |
-| **1 — MVP** | ~10 fontes abertas (NVD, KEV, EPSS, CVE List V5, ThreatFox, URLhaus, MalwareBazaar, Feodo, Ransomware.live, CERT.br/CTIR Gov RSS), visões Exec/Tech, SSVC, proveniência, export CSV/JSON |
+| **1 — MVP** | ~10 fontes abertas (NVD, KEV, EPSS, CVE List V5, ThreatFox, URLhaus, MalwareBazaar, Feodo, Ransomware.live, CERT.br/CTIR Gov RSS; situação de cada uma em [docs/fontes](fontes/README.md)), visões Exec/Tech, SSVC, proveniência, export CSV/JSON |
 | **2 — Produção** | Deploy na OCI com IaC, TLS, backup, monitoramento, relatório semanal congelado |
 | **3 — Interop** | STIX 2.1/TAXII, ATT&CK, Sigma, PDF executivo, Modo TV, i18n PT/EN/ES |
 | **4 — Comunidade** | Plugins de fonte da comunidade, perfis de setor, fontes com chave (OTX, AbuseIPDB…) |
