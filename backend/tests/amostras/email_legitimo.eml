@@ -1,0 +1,25 @@
+Authentication-Results: mail.destino.example;
+	spf=pass smtp.mailfrom=envios.loja.example.com;
+	dkim=pass header.d=loja.example.com;
+	dmarc=pass header.from=loja.example.com
+Received: from envios.loja.example.com (envios.loja.example.com [198.51.100.10])
+	by mail.destino.example (Postfix) with ESMTPS id 4D5E6F
+	for <cliente@destino.example>; Thu, 17 Dec 2026 09:00:02 -0300
+Return-Path: <retorno@envios.loja.example.com>
+From: Loja Exemplo <noticias@loja.example.com>
+To: cliente@destino.example
+Subject: Ofertas da semana
+Date: Thu, 17 Dec 2026 09:00:00 -0300
+Message-ID: <oferta-2026-51@loja.example.com>
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="ALT"
+
+--ALT
+Content-Type: text/plain; charset="utf-8"
+
+Confira as ofertas em https://loja.example.com/ofertas
+--ALT
+Content-Type: text/html; charset="utf-8"
+
+<html><body><p>Confira as ofertas em <a href="https://loja.example.com/ofertas">loja.example.com</a></p></body></html>
+--ALT--
