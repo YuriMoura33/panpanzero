@@ -18,6 +18,7 @@ Verificação feita em **19/12/2026**. Termos mudam: quem mantém um coletor dev
 | Lista CVE (Programa CVE) | Aprovada com condições | Licença da MITRE | Sim, com aviso de copyright | A2 |
 | FIRST EPSS | Aprovada com condições | Uso livre, atribuição pedida | **Não**, até confirmação | B2 |
 | CERT.br (RSS) | Aprovada com condições | CC BY-NC-ND 4.0 | Só título, data e link | A2 |
+| Shodan InternetDB (consulta sob demanda) | Aprovada com condições | Grátis para uso não comercial | Não (só exibe a consulta) | B2 |
 | abuse.ch (URLhaus, ThreatFox, MalwareBazaar) | Pendente | Termos próprios; exige chave | Não | B2 |
 | Ransomware.live | Pendente | Termos próprios; exige chave | Não | C3 |
 | CTIR Gov | Não verificada | Site em manutenção | — | — |
@@ -25,6 +26,14 @@ Verificação feita em **19/12/2026**. Termos mudam: quem mantém um coletor dev
 A coluna **Admiralty** é uma avaliação do projeto, não da fonte. A letra mede a confiabilidade da fonte (A a F) e o número, a credibilidade da informação (1 a 6). Discorde abrindo uma issue com justificativa.
 
 ## Detalhes por fonte
+
+### Shodan InternetDB
+
+- **O que é:** portas abertas, CVEs, nomes e tags observados pelo Shodan em um IP. Usado na análise de indicadores, uma consulta por vez (não é coletado em massa).
+- **Termos:** a página oficial diz que é grátis para uso não comercial e que quem lucra com ela precisa de licença enterprise. Não exige conta nem chave. Não informa limite de requisições; o projeto guarda cada resultado em cache por 1 hora.
+- **Condições no código:** link para o Shodan em cada resultado; nenhum dado é guardado nem reexportado; uso não comercial.
+- **Admiralty B2:** fonte geralmente confiável; dados atualizados uma vez por semana.
+- **Fonte:** https://internetdb.shodan.io/
 
 ### CISA KEV (Known Exploited Vulnerabilities)
 

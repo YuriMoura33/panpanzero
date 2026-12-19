@@ -2,6 +2,7 @@
 // O navegador nunca fala direto com a API: isso evita CORS e esconde a rede interna.
 
 import type { ResultadoAnalise } from '../analise-email';
+import type { ResultadoIndicador } from '../analise-indicador';
 
 const API_URL = process.env.PANPAN_API_URL ?? 'http://localhost:8000';
 
@@ -41,5 +42,26 @@ export async function analisarEmail(
 		return { ok: false, status: resposta.status === 413 ? 413 : 400, mensagem };
 	} catch {
 		return { ok: false, status: 502, mensagem: 'O serviço de análise está indisponível.' };
+	}
+}
+
+export type RespostaIndicador =
+	{ ok: true; resultado: ResultadoIndicador } | { ok: false; status: number; mensagem: string };
+
+/** Consulta um indicador nas fontes de reputação de uso público. */
+export async function analisarIndicador(
+	fetchFn: typeof fetch,
+	valor: string
+): Promise<RespostaIndicador> {
+	const url = `${API_URL}/v1/analise/indicador?valor=${encodeURIComponent(valor)}`;
+	try {
+		const resposta = await fetchFn(url, { signal: AbortSignal.timeout(30000) });
+		if (resposta.ok) return { ok: true, resultado: (await resposta.json()) as ResultadoIndicador };
+		const erro = (await resposta.json().catch(() => ({}))) as { detail?: unknown };
+		const mensagem =
+			typeof erro.detail === 'string' ? erro.detail : 'Não foi possível consultar o indicador.';
+		return { ok: false, status: 400, mensagem };
+	} catch {
+		return { ok: false, status: 502, mensagem: 'O serviço de consulta está indisponível.' };
 	}
 }

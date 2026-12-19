@@ -1,18 +1,24 @@
-"""API pública v1: fontes (proveniência), vulnerabilidades exploradas e análise de e-mail."""
+"""API pública v1: fontes, vulnerabilidades exploradas e análises de e-mail e de indicadores."""
 
+from collections.abc import Iterator
 from datetime import date, datetime
 from typing import Annotated
 
+import httpx2
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile
 from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from panpanzero.analise_email import LIMITE_BYTES, EmailInvalidoError, ResultadoAnalise, analisar
+from panpanzero.analise_indicador import ResultadoIndicador, analisar_indicador
+from panpanzero.coleta import criar_cliente
 from panpanzero.db import obter_sessao
 from panpanzero.fontes import FONTES
 from panpanzero.fontes.cisa_kev import MANIFESTO as MANIFESTO_KEV
+from panpanzero.indicadores import IndicadorInvalidoError
 from panpanzero.modelos import ExecucaoColeta, VulnerabilidadeExplorada
+from panpanzero.reputacao import PLUGINS
 
 router = APIRouter(prefix="/v1")
 SessaoDep = Annotated[Session, Depends(obter_sessao)]
@@ -185,3 +191,27 @@ async def analisar_email(arquivo: UploadFile) -> ResultadoAnalise:
         raise HTTPException(
             status_code=422, detail=f"Não parece um e-mail no formato .eml: {erro}."
         ) from erro
+
+
+def obter_cliente_http() -> Iterator[httpx2.Client]:
+    with criar_cliente() as cliente:
+        yield cliente
+
+
+ClienteHttpDep = Annotated[httpx2.Client, Depends(obter_cliente_http)]
+
+
+@router.get("/analise/indicador", response_model=ResultadoIndicador, tags=["análise"])
+def consultar_indicador(
+    sessao: SessaoDep,
+    cliente: ClienteHttpDep,
+    valor: Annotated[str, Query(min_length=1, max_length=2048)],
+) -> ResultadoIndicador:
+    """Consulta um IP, domínio, URL ou hash nas fontes de reputação de uso público.
+
+    O indicador não é gravado.
+    """
+    try:
+        return analisar_indicador(valor, sessao, cliente, PLUGINS)
+    except IndicadorInvalidoError as erro:
+        raise HTTPException(status_code=422, detail=str(erro)) from erro

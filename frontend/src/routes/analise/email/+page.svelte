@@ -6,6 +6,7 @@
 		estadoAutenticacao,
 		formatarTamanho
 	} from '../../../lib/analise-email';
+	import { resolve } from '$app/paths';
 	import type { PageProps } from './$types';
 
 	let { form }: PageProps = $props();
@@ -179,6 +180,12 @@
 							<strong>{anexo.nome ?? 'sem nome'}</strong>
 							<span>{anexo.tipo} · {formatarTamanho(anexo.tamanho)}</span>
 							<code>SHA-256 {anexo.sha256}</code>
+							<a
+								class="consultar"
+								href="{resolve('/analise/indicador')}?valor={encodeURIComponent(anexo.sha256)}"
+							>
+								Consultar
+							</a>
 						</li>
 					{/each}
 				</ul>
@@ -188,10 +195,26 @@
 				<h4>Indicadores (IOCs)</h4>
 				<ul class="lista-mono">
 					{#each resultado.dominios as dominio (dominio)}
-						<li><span class="tipo">domínio</span><code>{dominio}</code></li>
+						<li>
+							<span class="tipo">domínio</span><code>{dominio}</code>
+							<a
+								class="consultar"
+								href="{resolve('/analise/indicador')}?valor={encodeURIComponent(dominio)}"
+							>
+								Consultar
+							</a>
+						</li>
 					{/each}
 					{#each resultado.ips as ip (ip)}
-						<li><span class="tipo">IP</span><code>{ip}</code></li>
+						<li>
+							<span class="tipo">IP</span><code>{ip}</code>
+							<a
+								class="consultar"
+								href="{resolve('/analise/indicador')}?valor={encodeURIComponent(ip)}"
+							>
+								Consultar
+							</a>
+						</li>
 					{/each}
 				</ul>
 			{/if}
@@ -410,6 +433,10 @@
 	.lista-mono span {
 		color: var(--muted);
 		font-size: 0.88rem;
+	}
+	.consultar {
+		margin-left: auto;
+		font-size: 0.85rem;
 	}
 	.tipo {
 		font-family: var(--mono);

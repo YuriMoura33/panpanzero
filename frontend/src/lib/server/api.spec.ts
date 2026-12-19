@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { analisarEmail, getApiHealth } from './api';
+import { analisarEmail, analisarIndicador, getApiHealth } from './api';
 
 const respostaJson = (corpo: unknown, status = 200) =>
 	new Response(JSON.stringify(corpo), { status, headers: { 'content-type': 'application/json' } });
@@ -48,5 +48,29 @@ describe('analisarEmail', () => {
 		const fetchFn = vi.fn<typeof fetch>(() => Promise.reject(new Error('ECONNREFUSED')));
 		const r = await analisarEmail(fetchFn, arquivo);
 		expect(r).toMatchObject({ ok: false, status: 502 });
+	});
+});
+
+describe('analisarIndicador', () => {
+	it('envia o valor codificado e devolve o resultado', async () => {
+		const fetchFn = vi.fn<typeof fetch>(() =>
+			Promise.resolve(Response.json({ veredito: { classificacao: 'exposto' } }))
+		);
+		const r = await analisarIndicador(fetchFn, 'https://a.example/?x=1');
+		expect(r.ok).toBe(true);
+		expect(fetchFn.mock.calls[0][0]).toContain(
+			'/v1/analise/indicador?valor=https%3A%2F%2Fa.example%2F%3Fx%3D1'
+		);
+	});
+
+	it('repassa a explicação quando o indicador é recusado', async () => {
+		const fetchFn = vi.fn<typeof fetch>(() =>
+			Promise.resolve(Response.json({ detail: 'IP privado' }, { status: 422 }))
+		);
+		expect(await analisarIndicador(fetchFn, '10.0.0.1')).toEqual({
+			ok: false,
+			status: 400,
+			mensagem: 'IP privado'
+		});
 	});
 });
