@@ -21,6 +21,11 @@ updates:
     groups:
       dependencias-dev:
         dependency-type: development
+    ignore:
+      # TypeScript 7 ainda não é aceito pelo typescript-eslint (exige < 6.1).
+      # Reavaliar quando o typescript-eslint e o svelte-check aceitarem a versão 7.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: docker
     directories: [/backend, /frontend]
     schedule:
