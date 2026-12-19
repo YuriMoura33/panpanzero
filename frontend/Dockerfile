@@ -9,7 +9,8 @@ COPY . .
 RUN npm run build && npm prune --omit=dev
 
 FROM node:26-slim AS runtime
-ENV NODE_ENV=production PORT=3000 HOST=0.0.0.0
+# BODY_SIZE_LIMIT: a análise de e-mail aceita arquivos de até 10 MB, mais a margem do formulário.
+ENV NODE_ENV=production PORT=3000 HOST=0.0.0.0 BODY_SIZE_LIMIT=11M
 WORKDIR /app
 COPY --from=build --chown=node:node /app/build ./build
 COPY --from=build --chown=node:node /app/node_modules ./node_modules
