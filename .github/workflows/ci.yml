@@ -112,7 +112,12 @@ jobs:
           CAMINHO: ${{ matrix.caminho }}
         run: |
           test "$(docker image inspect "$IMAGEM" --format '{{.Architecture}}')" = "${{ matrix.arquitetura }}"
-          docker run -d --name fumaca -p "127.0.0.1:${PORTA}:${PORTA}" "$IMAGEM"
+          # Mesmo endurecimento do Compose: sistema de arquivos só leitura e /tmp em memória.
+          # O backend aplica as migrações num SQLite temporário (em produção é o PostgreSQL).
+          docker run -d --name fumaca --read-only --tmpfs /tmp \
+            --security-opt no-new-privileges:true --cap-drop ALL \
+            -e PANPAN_DATABASE_URL=sqlite:////tmp/fumaca.db \
+            -p "127.0.0.1:${PORTA}:${PORTA}" "$IMAGEM"
           for _ in $(seq 1 30); do
             if curl -fsS "http://127.0.0.1:${PORTA}${CAMINHO}" > /dev/null; then exit 0; fi
             sleep 2
