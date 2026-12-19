@@ -1,0 +1,10 @@
+# Responsáveis pela revisão. Todo PR precisa da aprovação de um responsável listado aqui.
+# Para adicionar revisores a uma área, inclua uma linha mais específica abaixo da regra geral.
+*                     @YuriMoura33
+
+# Governança, segurança e metodologia: sempre o mantenedor responsável
+/GOVERNANCE.md        @YuriMoura33
+/SECURITY.md          @YuriMoura33
+/LICENSE              @YuriMoura33
+/.github/             @YuriMoura33
+/docs/adr/            @YuriMoura33

@@ -1,0 +1,35 @@
+name: Bug
+description: Algo não funciona como deveria
+labels: ["bug", "triagem"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Vulnerabilidade de segurança?** Não use este formulário. Siga o SECURITY.md (relato privado).
+  - type: textarea
+    id: o-que-aconteceu
+    attributes:
+      label: O que aconteceu
+      description: Descreva o problema e o comportamento esperado.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduzir
+    attributes:
+      label: Como reproduzir
+      placeholder: |
+        1. Acesse ...
+        2. Clique em ...
+        3. Veja o erro ...
+    validations:
+      required: true
+  - type: input
+    id: versao
+    attributes:
+      label: Versão ou commit
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs ou prints
+      description: Remova dados pessoais, tokens e endereços IP internos antes de colar.
+      render: text

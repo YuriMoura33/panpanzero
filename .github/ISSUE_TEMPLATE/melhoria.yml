@@ -1,0 +1,27 @@
+name: Melhoria ou nova funcionalidade
+description: Sugira algo que ajude a decidir melhor
+labels: ["melhoria", "triagem"]
+body:
+  - type: dropdown
+    id: visao
+    attributes:
+      label: Para qual visão?
+      options: ["Executiva", "Técnica", "Ambas", "Infraestrutura / projeto"]
+    validations:
+      required: true
+  - type: textarea
+    id: problema
+    attributes:
+      label: Qual decisão ou problema isso resolve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposta
+    attributes:
+      label: Proposta
+    validations:
+      required: true
+  - type: textarea
+    id: alternativas
+    attributes:
+      label: Alternativas consideradas

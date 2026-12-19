@@ -1,0 +1,55 @@
+name: Nova fonte de dados
+description: Proponha uma fonte de inteligência de ameaças para o Pan-Pan Zero
+labels: ["fonte", "triagem"]
+body:
+  - type: input
+    id: nome
+    attributes:
+      label: Nome da fonte
+      placeholder: "Ex.: CISA Known Exploited Vulnerabilities"
+    validations:
+      required: true
+  - type: input
+    id: url
+    attributes:
+      label: URL da API ou do feed
+    validations:
+      required: true
+  - type: input
+    id: licenca
+    attributes:
+      label: Licença ou termos de uso (link)
+      description: Link oficial que permita o uso e a redistribuição pretendidos. Sem isso a fonte não entra.
+    validations:
+      required: true
+  - type: dropdown
+    id: admiralty
+    attributes:
+      label: Confiabilidade proposta (Admiralty)
+      options:
+        - "A - Totalmente confiável"
+        - "B - Normalmente confiável"
+        - "C - Razoavelmente confiável"
+        - "D - Normalmente não confiável"
+        - "E - Não confiável"
+        - "F - Não é possível avaliar"
+    validations:
+      required: true
+  - type: textarea
+    id: justificativa
+    attributes:
+      label: Justificativa e valor para a decisão
+      description: Que pergunta de decisão essa fonte ajuda a responder? Por que essa nota Admiralty?
+    validations:
+      required: true
+  - type: input
+    id: frequencia
+    attributes:
+      label: Frequência de atualização e limites (rate limit)
+  - type: dropdown
+    id: chave
+    attributes:
+      label: Exige chave de API?
+      options: ["Não", "Sim, gratuita", "Sim, paga"]
+    validations:
+      required: true

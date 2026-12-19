@@ -1,0 +1,65 @@
+# Pan-Pan Zero — ambiente completo em contêineres.
+# Uso: docker compose -f deploy/compose.yaml up --build
+# Os limites de memória cabem na VM Always Free da Oracle (2 OCPU, 12 GB).
+
+name: panpanzero
+
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: panpanzero
+      POSTGRES_USER: panpanzero
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no deploy/.env}
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U panpanzero -d panpanzero"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    mem_limit: 1g
+    networks: [interna]
+
+  api:
+    build: ../backend
+    restart: unless-stopped
+    environment:
+      PANPAN_ENVIRONMENT: ${PANPAN_ENVIRONMENT:-development}
+      PANPAN_DATABASE_URL: postgresql://panpanzero:${POSTGRES_PASSWORD}@db:5432/panpanzero
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8000:8000"
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    mem_limit: 512m
+    networks: [interna]
+
+  web:
+    build: ../frontend
+    restart: unless-stopped
+    environment:
+      PANPAN_API_URL: http://api:8000
+      ORIGIN: ${PUBLIC_ORIGIN:-http://localhost:3000}
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:3000:3000"
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    mem_limit: 384m
+    networks: [interna]
+
+volumes:
+  db-data:
+
+networks:
+  interna:
