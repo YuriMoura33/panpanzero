@@ -1,6 +1,8 @@
 // Acesso à API do Pan-Pan Zero a partir do servidor do frontend.
 // O navegador nunca fala direto com a API: isso evita CORS e esconde a rede interna.
 
+import type { ResultadoAnalise } from '../analise-email';
+
 const API_URL = process.env.PANPAN_API_URL ?? 'http://localhost:8000';
 
 export type ApiHealth = { estado: 'ok'; versao: string } | { estado: 'fora' };
@@ -13,5 +15,31 @@ export async function getApiHealth(fetchFn: typeof fetch = fetch): Promise<ApiHe
 		return { estado: 'ok', versao: typeof corpo.version === 'string' ? corpo.version : '?' };
 	} catch {
 		return { estado: 'fora' };
+	}
+}
+
+export type RespostaAnalise =
+	{ ok: true; resultado: ResultadoAnalise } | { ok: false; status: number; mensagem: string };
+
+/** Envia o e-mail para a API analisar. O conteúdo não é gravado em lugar nenhum. */
+export async function analisarEmail(
+	fetchFn: typeof fetch,
+	arquivo: File
+): Promise<RespostaAnalise> {
+	const corpo = new FormData();
+	corpo.append('arquivo', arquivo, arquivo.name);
+	try {
+		const resposta = await fetchFn(`${API_URL}/v1/analise/email`, {
+			method: 'POST',
+			body: corpo,
+			signal: AbortSignal.timeout(30000)
+		});
+		if (resposta.ok) return { ok: true, resultado: (await resposta.json()) as ResultadoAnalise };
+		const erro = (await resposta.json().catch(() => ({}))) as { detail?: unknown };
+		const mensagem =
+			typeof erro.detail === 'string' ? erro.detail : 'Não foi possível analisar o arquivo.';
+		return { ok: false, status: resposta.status === 413 ? 413 : 400, mensagem };
+	} catch {
+		return { ok: false, status: 502, mensagem: 'O serviço de análise está indisponível.' };
 	}
 }

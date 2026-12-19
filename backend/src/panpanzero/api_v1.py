@@ -1,13 +1,14 @@
-"""API pública v1: fontes (proveniência) e vulnerabilidades exploradas."""
+"""API pública v1: fontes (proveniência), vulnerabilidades exploradas e análise de e-mail."""
 
 from datetime import date, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile
 from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from panpanzero.analise_email import LIMITE_BYTES, EmailInvalidoError, ResultadoAnalise, analisar
 from panpanzero.db import obter_sessao
 from panpanzero.fontes import FONTES
 from panpanzero.fontes.cisa_kev import MANIFESTO as MANIFESTO_KEV
@@ -167,3 +168,20 @@ def listar_exploradas(
         ),
         itens=[VulnerabilidadeOut.model_validate(v, from_attributes=True) for v in itens],
     )
+
+
+@router.post("/analise/email", response_model=ResultadoAnalise, tags=["análise"])
+async def analisar_email(arquivo: UploadFile) -> ResultadoAnalise:
+    """Analisa um e-mail (.eml) e diz se parece malicioso, e por quê.
+
+    A mensagem é analisada em memória e descartada: nada é gravado.
+    """
+    dados = await arquivo.read(LIMITE_BYTES + 1)
+    if len(dados) > LIMITE_BYTES:
+        raise HTTPException(status_code=413, detail="O arquivo passa de 10 MB.")
+    try:
+        return analisar(dados)
+    except EmailInvalidoError as erro:
+        raise HTTPException(
+            status_code=422, detail=f"Não parece um e-mail no formato .eml: {erro}."
+        ) from erro

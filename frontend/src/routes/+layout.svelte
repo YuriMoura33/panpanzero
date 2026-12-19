@@ -9,7 +9,8 @@
 
 	const links = [
 		{ path: '/exec', label: 'Visão executiva' },
-		{ path: '/tech', label: 'Visão técnica' }
+		{ path: '/tech', label: 'Visão técnica' },
+		{ path: '/analise/email', label: 'Analisar e-mail' }
 	] as const;
 </script>
 
