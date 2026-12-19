@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from panpanzero import __version__
+from panpanzero import __version__, api_v1
 from panpanzero.config import get_settings
 
 
@@ -34,6 +34,7 @@ def create_app() -> FastAPI:
         """Indica que a API está no ar. Usado pelo Docker e pelo monitoramento."""
         return Health(status="ok", version=__version__, environment=settings.environment)
 
+    app.include_router(api_v1.router)
     return app
 
 

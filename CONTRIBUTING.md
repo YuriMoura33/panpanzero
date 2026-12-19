@@ -48,6 +48,8 @@ Use o modelo de issue **"Nova fonte de dados"**. Uma fonte só entra se tiver:
 - Frequência de atualização e limites de requisição (rate limit).
 - Se exige chave de API, como ela será configurada (nunca no repositório).
 
+Antes de abrir o PR, registre a verificação no [catálogo de fontes](docs/fontes/README.md) e declare o manifesto do coletor (veja a [ADR 0004](docs/adr/0004-politica-de-fontes.md)).
+
 ## Mudanças na metodologia de priorização
 
 Pesos, regras e árvores de decisão (como o SSVC) são código e passam por PR como qualquer outra mudança. Explique no PR **por que** a mudança melhora a decisão e, se possível, mostre exemplos de antes e depois.

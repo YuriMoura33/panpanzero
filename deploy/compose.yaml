@@ -40,6 +40,24 @@ services:
     mem_limit: 512m
     networks: [interna]
 
+  coletor:
+    build: ../backend
+    restart: unless-stopped
+    command: ["panpanzero-coletar", "--todas", "--repetir"]
+    environment:
+      PANPAN_DATABASE_URL: postgresql://panpanzero:${POSTGRES_PASSWORD}@db:5432/panpanzero
+    depends_on:
+      api:
+        condition: service_healthy  # a API aplica as migrações antes de ficar saudável
+    healthcheck:
+      disable: true
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    mem_limit: 256m
+    networks: [interna]
+
   web:
     build: ../frontend
     restart: unless-stopped
