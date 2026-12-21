@@ -20,7 +20,7 @@ from panpanzero.api_v1 import ClienteHttpDep
 from panpanzero.contas import LIMITE, ContaError
 from panpanzero.db import obter_sessao
 from panpanzero.indicadores import IndicadorInvalidoError
-from panpanzero.modelos import Convite, SessaoUsuario, Usuario
+from panpanzero.modelos import AssinaturaAlerta, Convite, SessaoUsuario, Usuario
 from panpanzero.reputacao import PLUGINS
 
 router = APIRouter(prefix="/v1/conta", tags=["conta"])
@@ -316,6 +316,11 @@ def exportar(usuario: UsuarioDep, sessao: SessaoDep) -> Response:
             {"provedor": v.provedor, "email": v.email, "criado_em": v.criado_em.isoformat()}
             for v in oauth.vinculos(sessao, usuario)
         ],
+        "alertas_por_email": (
+            {"niveis": assinatura.niveis, "desde": assinatura.criada_em.isoformat()}
+            if (assinatura := sessao.get(AssinaturaAlerta, usuario.id))
+            else None
+        ),
         "convites_criados": [
             {"email": c.email, "tipo": c.tipo, "criado_em": c.criado_em.isoformat()}
             for c in convites

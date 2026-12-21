@@ -26,7 +26,9 @@ def configurado() -> bool:
     return bool(c.smtp_host and c.smtp_usuario and c.smtp_senha and c.email_remetente)
 
 
-def montar(para: str, assunto: str, texto: str) -> EmailMessage:
+def montar(
+    para: str, assunto: str, texto: str, cabecalhos: dict[str, str] | None = None
+) -> EmailMessage:
     c = get_settings()
     mensagem = EmailMessage()
     mensagem["From"] = c.email_remetente
@@ -37,6 +39,8 @@ def montar(para: str, assunto: str, texto: str) -> EmailMessage:
     mensagem["Message-ID"] = make_msgid(domain=dominio)
     # Mensagem automática: pede que servidores não respondam com férias ou auto-resposta.
     mensagem["Auto-Submitted"] = "auto-generated"
+    for nome, valor in (cabecalhos or {}).items():
+        mensagem[nome] = valor
     rodape = "\n\n--\nPan-Pan Zero · mensagem automática, não responda."
     if c.email_contato:
         rodape += f"\nDúvidas: {c.email_contato}"
@@ -44,13 +48,15 @@ def montar(para: str, assunto: str, texto: str) -> EmailMessage:
     return mensagem
 
 
-def enviar(para: str, assunto: str, texto: str) -> bool:
+def enviar(
+    para: str, assunto: str, texto: str, *, cabecalhos: dict[str, str] | None = None
+) -> bool:
     """Envia uma mensagem de texto simples. Devolve True se o servidor aceitou."""
     c = get_settings()
     if not (c.smtp_host and c.smtp_usuario and c.smtp_senha and c.email_remetente):
         return False
     try:
-        mensagem = montar(para, assunto, texto)
+        mensagem = montar(para, assunto, texto, cabecalhos)
         contexto = ssl.create_default_context()
         if c.smtp_porta in PORTAS_TLS_DIRETO:
             servidor: smtplib.SMTP = smtplib.SMTP_SSL(

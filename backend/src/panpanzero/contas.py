@@ -28,6 +28,8 @@ from sqlalchemy.orm import Session
 
 from panpanzero.config import get_settings
 from panpanzero.modelos import (
+    AlertaEnviado,
+    AssinaturaAlerta,
     CodigoRecuperacao,
     Convite,
     EstadoOAuth,
@@ -166,16 +168,19 @@ LIMITE = LimiteTentativas()
 
 
 @lru_cache
-def _cifrador() -> Fernet:
+def chave_servidor() -> bytes:
+    """Chave do servidor (PANPAN_CHAVE_SECRETA). Cifra o 2FA e assina links de descadastro."""
     settings = get_settings()
     if settings.chave_secreta is not None:
-        chave = settings.chave_secreta.get_secret_value().encode()
-    elif settings.environment == "production":
+        return settings.chave_secreta.get_secret_value().encode()
+    if settings.environment == "production":
         raise RuntimeError("defina PANPAN_CHAVE_SECRETA (veja docs/operacao) antes de usar contas")
-    else:
-        # Só para desenvolvimento: chave fixa e pública. Nunca use em produção.
-        chave = base64.urlsafe_b64encode(hashlib.sha256(b"panpanzero-dev").digest())
-    return Fernet(chave)
+    # Só para desenvolvimento: chave fixa e pública. Nunca use em produção.
+    return base64.urlsafe_b64encode(hashlib.sha256(b"panpanzero-dev").digest())
+
+
+def _cifrador() -> Fernet:
+    return Fernet(chave_servidor())
 
 
 def cifrar(texto: str) -> str:
@@ -415,6 +420,8 @@ def excluir_conta(sessao: Session, usuario: Usuario) -> None:
     encerrar_sessoes(sessao, usuario)
     sessao.execute(delete(CodigoRecuperacao).where(CodigoRecuperacao.usuario_id == usuario.id))
     apagar_vinculos(sessao, usuario)
+    sessao.execute(delete(AssinaturaAlerta).where(AssinaturaAlerta.usuario_id == usuario.id))
+    sessao.execute(delete(AlertaEnviado).where(AlertaEnviado.usuario_id == usuario.id))
     for convite in sessao.scalars(select(Convite).where(Convite.criado_por_id == usuario.id)):
         convite.criado_por_id = None
     sessao.execute(delete(Convite).where(Convite.email == usuario.email))

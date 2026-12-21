@@ -76,6 +76,10 @@ Quando o site estiver publicado:
 
 Contas novas do SES já usam a **lista de supressão da conta** para rejeições permanentes e reclamações: o SES deixa de enviar para esses endereços. Confira em **Configuration → Suppression list** que as duas opções estão ativas.
 
+## 10. Conferir o descadastro em um clique
+
+Os alertas Mayday/Pan-Pan levam os cabeçalhos `List-Unsubscribe` e `List-Unsubscribe-Post` (ADR 0012). Para o Gmail e outros provedores mostrarem o botão de descadastro, a assinatura DKIM precisa cobrir esses cabeçalhos. No primeiro alerta que receber, abra o original da mensagem e confira se `List-Unsubscribe` aparece na lista `h=` do cabeçalho `DKIM-Signature`.
+
 ## Custo
 
 O plano padrão cobra por mensagem enviada, sem taxa fixa. Para o volume de convites e avisos de uma instalação pequena, o custo esperado é de centavos de dólar por mês. Confira o preço atual na [página de preços do SES](https://aws.amazon.com/ses/pricing/).

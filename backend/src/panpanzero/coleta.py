@@ -15,6 +15,7 @@ from datetime import UTC, datetime
 import httpx2
 from sqlalchemy.orm import Session
 
+from panpanzero import alertas
 from panpanzero.config import get_settings
 from panpanzero.db import fabrica_sessoes
 from panpanzero.fontes import FONTES, Fonte
@@ -104,6 +105,10 @@ def main(argv: list[str] | None = None) -> int:
     with criar_cliente() as cliente:
         while True:
             execucoes = [executar(fabrica_sessoes(), fonte, cliente) for fonte in selecionadas]
+            try:
+                alertas.processar(fabrica_sessoes())
+            except Exception:  # um alerta com problema não pode parar as coletas
+                logger.exception("envio de alertas falhou")
             if not args.repetir:
                 return 0 if all(e.status == "sucesso" for e in execucoes) else 1
             espera = min(f.manifesto.intervalo_coleta for f in selecionadas).total_seconds()
