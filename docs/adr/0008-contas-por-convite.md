@@ -1,6 +1,6 @@
 # ADR 0008: Contas por convite, com 2FA obrigatório para o dono
 
-- **Status:** aceito
+- **Status:** aceito (o login com Google e GitHub está no [ADR 0009](0009-login-google-github.md))
 - **Data:** 2026-12-21
 - **Responsáveis:** @YuriMoura33
 

@@ -127,6 +127,20 @@ button:focus-visible {
 	background: var(--mayday);
 	color: #fff;
 }
+.conta-ui button.secundario {
+	background: none;
+	color: inherit;
+	border: 1px solid var(--line);
+	min-width: 16rem;
+}
+.conta-ui button.secundario:hover {
+	border-color: var(--panpan);
+}
+.conta-ui .provedores {
+	display: flex;
+	flex-direction: column;
+	gap: 0.6rem;
+}
 .conta-ui button.link {
 	background: none;
 	color: var(--panpan);

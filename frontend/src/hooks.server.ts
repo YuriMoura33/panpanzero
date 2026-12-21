@@ -16,7 +16,8 @@ export const handle: Handle = async ({ event, resolve }) => {
 		}
 	}
 	const resposta = await resolve(event);
-	if (event.url.pathname.startsWith('/conta') || event.url.pathname.startsWith('/convite')) {
+	const caminho = event.url.pathname;
+	if (['/conta', '/convite', '/entrar'].some((prefixo) => caminho.startsWith(prefixo))) {
 		// Páginas com dados pessoais ou links de uso único: não guardar em cache.
 		resposta.headers.set('cache-control', 'no-store');
 		resposta.headers.set('referrer-policy', 'no-referrer');

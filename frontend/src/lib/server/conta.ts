@@ -1,7 +1,7 @@
 // Conta: chamadas à API /v1/conta e cookies de sessão.
 // O token da sessão fica só num cookie HttpOnly; o JavaScript do navegador nunca o lê.
 
-import type { Cookies } from '@sveltejs/kit';
+import { redirect, type Cookies } from '@sveltejs/kit';
 import { dev } from '$app/env';
 import { API_URL } from './api';
 
@@ -79,3 +79,53 @@ export const texto = (dados: FormData, campo: string) => {
 	const valor = dados.get(campo);
 	return typeof valor === 'string' ? valor : '';
 };
+
+// ------------------------------------------------ Google e GitHub (ADR 0009)
+
+export const COOKIE_OAUTH = 'pp_oauth';
+export const PROVEDORES = ['google', 'github'] as const;
+export type NomeProvedor = (typeof PROVEDORES)[number];
+export type ProvedorOAuth = { nome: NomeProvedor; rotulo: string };
+export type VinculoOAuth = {
+	provedor: NomeProvedor;
+	rotulo: string;
+	email: string | null;
+	criado_em: string;
+};
+const DEZ_MINUTOS = 60 * 10;
+const CAMINHO_OAUTH = '/entrar/oauth';
+
+export const provedorValido = (valor: string): valor is NomeProvedor =>
+	(PROVEDORES as readonly string[]).includes(valor);
+
+/** Provedores configurados no servidor. Sem configuração (ou com a API fora), lista vazia. */
+export async function listarProvedores(fetchFn: typeof fetch): Promise<ProvedorOAuth[]> {
+	const resposta = await chamar<ProvedorOAuth[]>(fetchFn, 'GET', '/oauth/provedores');
+	return resposta.ok ? resposta.dados : [];
+}
+
+/** Liga o pedido a este navegador: o retorno só vale com o mesmo `state` deste cookie. */
+export function gravarPedidoOAuth(cookies: Cookies, provedor: NomeProvedor, estado: string) {
+	cookies.set(COOKIE_OAUTH, `${provedor}.${estado}`, {
+		...opcoesCookie(DEZ_MINUTOS),
+		path: CAMINHO_OAUTH
+	});
+}
+
+/** Lê e apaga o pedido. Devolve o `state` guardado, se for do mesmo provedor. */
+export function consumirPedidoOAuth(cookies: Cookies, provedor: NomeProvedor): string | null {
+	const valor = cookies.get(COOKIE_OAUTH);
+	cookies.delete(COOKIE_OAUTH, { path: CAMINHO_OAUTH });
+	if (!valor) return null;
+	const separador = valor.indexOf('.');
+	if (separador < 0 || valor.slice(0, separador) !== provedor) return null;
+	return valor.slice(separador + 1) || null;
+}
+
+// Em produção, o site só redireciona para o Google e o GitHub. Em desenvolvimento,
+// também para o simulador local (PANPAN_OAUTH_SIMULADO_URL na API).
+const ORIGENS_PROVEDORES = ['https://accounts.google.com', 'https://github.com'];
+
+export function irParaProvedor(url: string): never {
+	redirect(303, url, { external: dev ? true : ORIGENS_PROVEDORES });
+}

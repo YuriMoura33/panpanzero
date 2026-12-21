@@ -6,6 +6,7 @@
 	let { data, form }: PageProps = $props();
 	const u = $derived(data.usuario);
 	const missao = $derived(u.preferencias.missao ?? 'medium');
+	const vinculoDe = (nome: string) => data.vinculos.find((v) => v.provedor === nome);
 	const msg = (secao: string) => (form?.secao === secao ? form : null);
 </script>
 
@@ -74,6 +75,57 @@
 		{/if}
 	</section>
 
+	{#if data.provedores.length || data.vinculos.length}
+		<section class="bloco">
+			<h2>Entrar com Google ou GitHub</h2>
+			<p class="ajuda">
+				Ligue uma conta para entrar sem digitar a senha. Com 2FA ativo, o código continua sendo
+				pedido. Usamos só o identificador da conta e o e-mail verificado.
+			</p>
+			{#if data.ligado}
+				<p class="ok" role="status">
+					Conta do {data.vinculos.find((v) => v.provedor === data.ligado)?.rotulo ?? data.ligado}
+					ligada.
+				</p>
+			{/if}
+			{#each data.provedores as p (p.nome)}
+				{#if vinculoDe(p.nome)}
+					<form method="POST" action="?/desligar" class="linha">
+						<input type="hidden" name="provedor" value={p.nome} />
+						<span>
+							{p.rotulo}: ligada{vinculoDe(p.nome)?.email ? ` (${vinculoDe(p.nome)?.email})` : ''} em
+							{formatarData(vinculoDe(p.nome)?.criado_em.slice(0, 10) ?? '')}
+						</span>
+						<button type="submit" class="link">Desligar</button>
+					</form>
+				{:else}
+					<form method="POST" action="?/ligar" class="linha">
+						<input type="hidden" name="provedor" value={p.nome} />
+						<input
+							name="senha"
+							type="password"
+							placeholder="Senha"
+							autocomplete="current-password"
+							required
+						/>
+						{#if u.totp_ativo}
+							<input
+								name="codigo"
+								inputmode="numeric"
+								placeholder="Código do app"
+								autocomplete="one-time-code"
+								required
+							/>
+						{/if}
+						<button type="submit">Ligar {p.rotulo}</button>
+					</form>
+				{/if}
+			{/each}
+			{#if msg('ligar')?.erro}<p class="erro" role="alert">{msg('ligar')?.erro}</p>{/if}
+			{#if msg('ligar')?.ok}<p class="ok" role="status">{msg('ligar')?.ok}</p>{/if}
+		</section>
+	{/if}
+
 	<section class="bloco">
 		<h2>Trocar senha</h2>
 		<form method="POST" action="?/senha" class="coluna">
@@ -112,8 +164,8 @@
 	<section class="bloco perigo">
 		<h2>Excluir conta</h2>
 		<p class="ajuda">
-			Apaga a conta, as sessões e os códigos de recuperação. Não dá para desfazer. Baixe seus dados
-			antes, se quiser.
+			Apaga a conta, as sessões, os códigos de recuperação e as contas ligadas. Não dá para
+			desfazer. Baixe seus dados antes, se quiser.
 		</p>
 		<form method="POST" action="?/excluir" class="coluna">
 			<input
