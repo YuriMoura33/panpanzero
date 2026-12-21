@@ -4,6 +4,25 @@
 
 name: panpanzero
 
+# Variáveis da API e do coletor (o coletor também envia os alertas por e-mail, ADR 0012).
+x-panpan-env: &panpan-env
+  PANPAN_ENVIRONMENT: ${PANPAN_ENVIRONMENT:-development}
+  PANPAN_DATABASE_URL: postgresql://panpanzero:${POSTGRES_PASSWORD}@db:5432/panpanzero
+  PANPAN_CHAVE_SECRETA: ${PANPAN_CHAVE_SECRETA:-}
+  PANPAN_SITE_URL: ${PUBLIC_ORIGIN:-http://localhost:3000}
+  PANPAN_GOOGLE_CLIENT_ID: ${PANPAN_GOOGLE_CLIENT_ID:-}
+  PANPAN_GOOGLE_CLIENT_SECRET: ${PANPAN_GOOGLE_CLIENT_SECRET:-}
+  PANPAN_GITHUB_CLIENT_ID: ${PANPAN_GITHUB_CLIENT_ID:-}
+  PANPAN_GITHUB_CLIENT_SECRET: ${PANPAN_GITHUB_CLIENT_SECRET:-}
+  PANPAN_VIRUSTOTAL_CHAVE: ${PANPAN_VIRUSTOTAL_CHAVE:-}
+  PANPAN_ABUSEIPDB_CHAVE: ${PANPAN_ABUSEIPDB_CHAVE:-}
+  PANPAN_SMTP_HOST: ${PANPAN_SMTP_HOST:-}
+  PANPAN_SMTP_PORTA: ${PANPAN_SMTP_PORTA:-587}
+  PANPAN_SMTP_USUARIO: ${PANPAN_SMTP_USUARIO:-}
+  PANPAN_SMTP_SENHA: ${PANPAN_SMTP_SENHA:-}
+  PANPAN_EMAIL_REMETENTE: ${PANPAN_EMAIL_REMETENTE:-Pan-Pan Zero <no-reply@panpanzero.com.br>}
+  PANPAN_EMAIL_CONTATO: ${PANPAN_EMAIL_CONTATO:-}
+
 services:
   db:
     image: postgres:18-alpine
@@ -25,23 +44,7 @@ services:
   api:
     build: ../backend
     restart: unless-stopped
-    environment:
-      PANPAN_ENVIRONMENT: ${PANPAN_ENVIRONMENT:-development}
-      PANPAN_DATABASE_URL: postgresql://panpanzero:${POSTGRES_PASSWORD}@db:5432/panpanzero
-      PANPAN_CHAVE_SECRETA: ${PANPAN_CHAVE_SECRETA:-}
-      PANPAN_SITE_URL: ${PUBLIC_ORIGIN:-http://localhost:3000}
-      PANPAN_GOOGLE_CLIENT_ID: ${PANPAN_GOOGLE_CLIENT_ID:-}
-      PANPAN_GOOGLE_CLIENT_SECRET: ${PANPAN_GOOGLE_CLIENT_SECRET:-}
-      PANPAN_GITHUB_CLIENT_ID: ${PANPAN_GITHUB_CLIENT_ID:-}
-      PANPAN_GITHUB_CLIENT_SECRET: ${PANPAN_GITHUB_CLIENT_SECRET:-}
-      PANPAN_VIRUSTOTAL_CHAVE: ${PANPAN_VIRUSTOTAL_CHAVE:-}
-      PANPAN_ABUSEIPDB_CHAVE: ${PANPAN_ABUSEIPDB_CHAVE:-}
-      PANPAN_SMTP_HOST: ${PANPAN_SMTP_HOST:-}
-      PANPAN_SMTP_PORTA: ${PANPAN_SMTP_PORTA:-587}
-      PANPAN_SMTP_USUARIO: ${PANPAN_SMTP_USUARIO:-}
-      PANPAN_SMTP_SENHA: ${PANPAN_SMTP_SENHA:-}
-      PANPAN_EMAIL_REMETENTE: ${PANPAN_EMAIL_REMETENTE:-Pan-Pan Zero <no-reply@panpanzero.com.br>}
-      PANPAN_EMAIL_CONTATO: ${PANPAN_EMAIL_CONTATO:-}
+    environment: *panpan-env
     depends_on:
       db:
         condition: service_healthy
@@ -58,8 +61,7 @@ services:
     build: ../backend
     restart: unless-stopped
     command: ["panpanzero-coletar", "--todas", "--repetir"]
-    environment:
-      PANPAN_DATABASE_URL: postgresql://panpanzero:${POSTGRES_PASSWORD}@db:5432/panpanzero
+    environment: *panpan-env
     depends_on:
       api:
         condition: service_healthy  # a API aplica as migrações antes de ficar saudável

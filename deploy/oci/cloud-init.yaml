@@ -1,0 +1,37 @@
+#cloud-config
+# Preparação da VM no primeiro boot (Ubuntu ARM da Oracle). ADR 0013.
+package_update: true
+package_upgrade: true
+packages:
+  - docker.io
+  - docker-compose-v2
+  - unattended-upgrades
+  - git
+
+write_files:
+  # Atualizações de segurança automáticas, com reinício às 4h se o kernel pedir.
+  - path: /etc/apt/apt.conf.d/52panpanzero
+    content: |
+      Unattended-Upgrade::Automatic-Reboot "true";
+      Unattended-Upgrade::Automatic-Reboot-Time "04:00";
+  # SSH só com chave.
+  - path: /etc/ssh/sshd_config.d/10-panpanzero.conf
+    content: |
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PermitRootLogin no
+  # Logs do Docker com tamanho limitado, para não encher o disco.
+  - path: /etc/docker/daemon.json
+    content: |
+      {"log-driver": "json-file", "log-opts": {"max-size": "10m", "max-file": "3"}}
+
+runcmd:
+  # As imagens Ubuntu da Oracle trazem regras de iptables que liberam só a porta 22.
+  # O Caddy roda na rede do host, então basta liberar 80 e 443 no INPUT.
+  - iptables -I INPUT -p tcp -m state --state NEW -m multiport --dports 80,443 -j ACCEPT
+  - sh -c 'command -v netfilter-persistent >/dev/null && netfilter-persistent save || true'
+  - systemctl restart ssh
+  - systemctl enable --now docker
+  - usermod -aG docker ubuntu
+  - git clone https://github.com/YuriMoura33/panpanzero.git /opt/panpanzero
+  - chown -R ubuntu:ubuntu /opt/panpanzero

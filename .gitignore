@@ -36,3 +36,9 @@ desktop.ini
 # Banco SQLite de desenvolvimento
 *.db
 *.db-journal
+
+# OpenTofu: estado e variáveis locais da infraestrutura (ficam só na sua máquina)
+deploy/oci/.terraform/
+deploy/oci/*.tfstate
+deploy/oci/*.tfstate.*
+deploy/oci/terraform.tfvars

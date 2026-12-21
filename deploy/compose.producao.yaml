@@ -1,0 +1,38 @@
+# Produção: imagens publicadas pela CI no GHCR e o Caddy na frente (ADR 0013).
+# Uso no servidor: deploy/producao/atualizar.sh <versão>
+# É um complemento do compose.yaml: docker compose -f compose.yaml -f compose.producao.yaml
+
+services:
+  api:
+    image: ghcr.io/yurimoura33/panpanzero-backend:${VERSAO:?defina a versão}
+    pull_policy: always
+  coletor:
+    image: ghcr.io/yurimoura33/panpanzero-backend:${VERSAO:?defina a versão}
+    pull_policy: always
+  web:
+    image: ghcr.io/yurimoura33/panpanzero-frontend:${VERSAO:?defina a versão}
+    pull_policy: always
+
+  # Proxy com HTTPS automático. Fica na rede do host: as portas 80 e 443 chegam direto
+  # a ele, e ele fala com a API e o site pelas portas publicadas só em 127.0.0.1.
+  caddy:
+    image: caddy:2.11-alpine
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      PANPAN_EMAIL_ACME: ${PANPAN_EMAIL_CONTATO:?defina PANPAN_EMAIL_CONTATO no deploy/.env (avisos do Let's Encrypt)}
+    volumes:
+      - ./producao/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    mem_limit: 128m
+    depends_on: [web, api]
+
+volumes:
+  caddy-data:
+  caddy-config:
