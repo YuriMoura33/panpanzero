@@ -1,0 +1,33 @@
+# Pan-Pan Zero em produção (ADR 0013). Endereço principal: panpanzero.com.br.
+{
+	# Só Let's Encrypt, para casar com o registro CAA do DNS.
+	acme_ca https://acme-v02.api.letsencrypt.org/directory
+	email {$PANPAN_EMAIL_ACME}
+}
+
+panpanzero.com.br {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+
+	# API pública: dados abertos, exportação e o descadastro em um clique dos alertas
+	# (o provedor de e-mail faz POST direto aqui, ADR 0012).
+	handle /v1/* {
+		reverse_proxy 127.0.0.1:8000
+	}
+
+	handle {
+		reverse_proxy 127.0.0.1:3000
+	}
+}
+
+www.panpanzero.com.br, panpanzero.com, www.panpanzero.com {
+	redir https://panpanzero.com.br{uri} permanent
+}

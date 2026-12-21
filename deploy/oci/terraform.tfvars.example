@@ -1,0 +1,6 @@
+# Copie para terraform.tfvars e preencha. O terraform.tfvars NÃO vai para o repositório.
+regiao             = "sa-saopaulo-1"
+tenancy_ocid       = "ocid1.tenancy.oc1..preencha"
+compartimento_ocid = ""
+chave_ssh_publica  = "ssh-ed25519 AAAA... seu-computador"
+ip_administrador   = "203.0.113.7/32"

@@ -47,6 +47,8 @@ Os dois estavam livres em 19/12/2026 (consulta RDAP). Isso não reserva nada: re
 
 ## 3. O que eu faço depois (com o seu OK)
 
+Os registros para a VM (A e CAA) estão no [guia de publicação](publicacao-oracle.md), passo 5.
+
 - Em `panpanzero.com.br`: registros DKIM (3 CNAMEs) e SPF/DMARC do Amazon SES; registros A/AAAA para a VM da Oracle; registro CAA autorizando só a autoridade de certificação que o Caddy usar.
 - Em `panpanzero.com`: redirecionamento permanente para `panpanzero.com.br`, e SPF/DMARC "não envio e-mail" para ninguém usar esse domínio em phishing.
 - Avaliar o **DNSSEC** nos dois domínios.
