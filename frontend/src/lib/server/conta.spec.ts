@@ -22,8 +22,10 @@ describe('mensagemDeErro', () => {
 
 describe('chamar', () => {
 	it('manda o token no cabeçalho e devolve o erro da API', async () => {
-		const fetchFn = vi.fn(async () =>
-			Response.json({ detail: 'Sua sessão expirou. Entre de novo.' }, { status: 401 })
+		const fetchFn = vi.fn(() =>
+			Promise.resolve(
+				Response.json({ detail: 'Sua sessão expirou. Entre de novo.' }, { status: 401 })
+			)
 		);
 		const resposta = await chamar(fetchFn as unknown as typeof fetch, 'GET', '/eu', {
 			token: 'abc'
@@ -38,9 +40,7 @@ describe('chamar', () => {
 	});
 
 	it('trata a API fora do ar sem lançar', async () => {
-		const fetchFn = vi.fn(async () => {
-			throw new Error('ECONNREFUSED');
-		});
+		const fetchFn = vi.fn(() => Promise.reject(new Error('ECONNREFUSED')));
 		const resposta = await chamar(fetchFn as unknown as typeof fetch, 'POST', '/sair');
 		expect(resposta.ok).toBe(false);
 	});
