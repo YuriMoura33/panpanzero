@@ -64,6 +64,13 @@
 		Cole um endereço IP, domínio, URL ou hash (MD5, SHA-1 ou SHA-256). Consultamos as fontes de
 		reputação abertas e mostramos o que cada uma diz.
 	</p>
+	{#if data.pessoal}
+		<p class="pessoal">
+			<strong>Modo pessoal.</strong> Como dono desta instalação, você também consulta o VirusTotal e o
+			AbuseIPDB, com as suas chaves. Só você vê esses resultados: quem abrir este link verá apenas as
+			fontes públicas.
+		</p>
+	{/if}
 
 	<form method="GET" class="consulta" bind:this={formulario}>
 		<label>
@@ -135,6 +142,10 @@
 						</ul>
 					{/if}
 					<dl>
+						{#each fonte.detalhes ?? [] as detalhe (detalhe.rotulo)}
+							<dt>{detalhe.rotulo}</dt>
+							<dd>{detalhe.valor}</dd>
+						{/each}
 						{#if fonte.portas.length}<dt>Portas</dt>
 							<dd><code>{fonte.portas.join(', ')}</code></dd>{/if}
 						{#if fonte.vulns.length}<dt>CVEs ({fonte.vulns.length})</dt>
@@ -262,6 +273,15 @@
 	h3 {
 		margin: 2rem 0 0.5rem;
 	}
+	.pessoal {
+		margin: 0 0 1.25rem;
+		padding: 0.75rem 1rem;
+		border-left: 3px solid var(--serie);
+		background: var(--surface-2);
+		border-radius: 4px;
+		max-width: 70ch;
+	}
+
 	.fonte {
 		margin-top: 1.25rem;
 		padding: 0 1.1rem 1rem;

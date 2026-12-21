@@ -27,6 +27,13 @@ class ManifestoReputacao:
     verificado_em: date
 
 
+class Detalhe(BaseModel):
+    """Par rótulo e valor mostrado na tela, já em linguagem simples."""
+
+    rotulo: str
+    valor: str
+
+
 class ResultadoFonte(BaseModel):
     fonte_id: str
     fonte_nome: str
@@ -34,12 +41,17 @@ class ResultadoFonte(BaseModel):
     resumo: str
     sinais: list[str] = []
     dados: dict[str, Any] = {}
+    detalhes: list[Detalhe] = []
     link: str | None = None
     consultado_em: datetime
 
 
 class PluginReputacao(Protocol):
     manifesto: ManifestoReputacao
+
+    def configurado(self) -> bool:
+        """A instalação tem o que a fonte precisa (por exemplo, a chave de API)?"""
+        ...
 
     def consultar(self, indicador: Indicador, cliente: httpx2.Client) -> ResultadoFonte:
         """Consulta a fonte. Falha de rede não levanta exceção: devolve avaliacao="erro"."""

@@ -9,16 +9,19 @@ from collections.abc import Callable
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Response
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from panpanzero import contas, oauth
+from panpanzero.analise_indicador import ResultadoIndicador, analisar_indicador
 from panpanzero.api_v1 import ClienteHttpDep
 from panpanzero.contas import LIMITE, ContaError
 from panpanzero.db import obter_sessao
+from panpanzero.indicadores import IndicadorInvalidoError
 from panpanzero.modelos import Convite, SessaoUsuario, Usuario
+from panpanzero.reputacao import PLUGINS
 
 router = APIRouter(prefix="/v1/conta", tags=["conta"])
 SessaoDep = Annotated[Session, Depends(obter_sessao)]
@@ -531,3 +534,25 @@ def oauth_desvincular(provedor: ProvedorPath, usuario: UsuarioDep, sessao: Sessa
     oauth.desvincular(sessao, usuario, provedor)
     sessao.commit()
     return Response(status_code=204)
+
+
+# --------------------------------------------------------------- modo pessoal (ADR 0010)
+
+
+@router.get("/analise/indicador", response_model=ResultadoIndicador)
+def indicador_pessoal(
+    dono: DonoDep,
+    sessao: SessaoDep,
+    cliente: ClienteHttpDep,
+    resposta: Response,
+    valor: Annotated[str, Query(min_length=1, max_length=2048)],
+) -> ResultadoIndicador:
+    """Consulta também as fontes de uso só pessoal, com as chaves do dono. Só o dono usa.
+
+    O indicador não é gravado, e o resultado não pode ir para cache compartilhado.
+    """
+    resposta.headers["cache-control"] = "no-store"
+    try:
+        return analisar_indicador(valor, sessao, cliente, PLUGINS, pessoal=True)
+    except IndicadorInvalidoError as erro:
+        raise HTTPException(status_code=422, detail=str(erro)) from erro

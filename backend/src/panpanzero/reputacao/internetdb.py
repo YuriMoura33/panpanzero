@@ -34,6 +34,9 @@ TAGS_DE_RISCO = {
 class InternetDb:
     manifesto = MANIFESTO
 
+    def configurado(self) -> bool:
+        return True
+
     def consultar(self, indicador: Indicador, cliente: httpx2.Client) -> ResultadoFonte:
         agora = datetime.now(UTC)
         base = {

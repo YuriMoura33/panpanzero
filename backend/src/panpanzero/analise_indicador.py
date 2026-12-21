@@ -119,16 +119,20 @@ def analisar_indicador(
     sessao: Session,
     cliente: httpx2.Client,
     plugins: Mapping[str, PluginReputacao],
+    *,
+    pessoal: bool = False,
 ) -> ResultadoIndicador:
+    """Consulta as fontes. Com `pessoal=True` (só o dono, ADR 0010), inclui as de uso pessoal."""
     indicador = identificar(texto)
     resultados: list[ResultadoFonte] = []
     nao_consultadas: list[FonteNaoConsultada] = []
     for plugin in plugins.values():
         manifesto = plugin.manifesto
-        if not manifesto.uso_publico:
+        if not manifesto.uso_publico and not pessoal:
             nao_consultadas.append(
                 FonteNaoConsultada(
-                    nome=manifesto.nome, motivo="Disponível só no modo pessoal, com login."
+                    nome=manifesto.nome,
+                    motivo="Disponível só no modo pessoal, para o dono da instalação.",
                 )
             )
         elif indicador.tipo not in manifesto.tipos:
@@ -137,17 +141,27 @@ def analisar_indicador(
                     nome=manifesto.nome, motivo="Não consulta este tipo de indicador."
                 )
             )
+        elif not plugin.configurado():
+            nao_consultadas.append(
+                FonteNaoConsultada(
+                    nome=manifesto.nome, motivo="A chave de API não está configurada no servidor."
+                )
+            )
         else:
             resultados.append(_consultar(plugin, indicador, cliente))
 
     limitacoes = []
-    if not resultados:
+    if not resultados and not pessoal:
         limitacoes.append(
             "Ainda não há fonte pública habilitada para este tipo de indicador. As bases do "
             "abuse.ch (hashes, URLs e domínios) entram assim que o uso for autorizado."
         )
+    if not resultados and pessoal:
+        limitacoes.append("Nenhuma fonte configurada consulta este tipo de indicador.")
     if any(r.avaliacao == "erro" for r in resultados):
-        limitacoes.append("Alguma fonte não respondeu. Tente de novo em alguns minutos.")
+        limitacoes.append(
+            "Alguma fonte não respondeu ou recusou a consulta. Veja o motivo no cartão dela."
+        )
 
     cves = _cves_exploradas(sessao, resultados)
     return ResultadoIndicador(
