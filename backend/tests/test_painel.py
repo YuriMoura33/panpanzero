@@ -172,3 +172,12 @@ def test_api_exporta_csv_sem_injecao_de_formula(api: TestClient) -> None:
     linhas = list(csv.DictReader(io.StringIO(resposta.text)))
     assert [linha["cve_id"] for linha in linhas] == ["CVE-2026-0030", "CVE-2026-0032"]
     assert linhas[1]["nome"] == "'=HYPERLINK(1)"
+
+
+def test_nome_do_produto_nao_repete_o_fabricante() -> None:
+    from panpanzero.painel import _produto
+
+    assert _produto(_vuln("CVE-2026-0900", 1, fornecedor="ADOdb", produto="ADOdb")) == "ADOdb"
+    assert _produto(_vuln("CVE-2026-0901", 1, fornecedor="Fortinet", produto="FortiOS")) == (
+        "Fortinet FortiOS"
+    )

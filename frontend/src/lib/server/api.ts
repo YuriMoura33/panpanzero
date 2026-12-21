@@ -3,7 +3,7 @@
 
 import type { ResultadoAnalise } from '../analise-email';
 import type { ResultadoIndicador } from '../analise-indicador';
-import type { PaginaVulnerabilidades, ResumoPainel } from '../painel';
+import type { Missao, PaginaVulnerabilidades, ResumoPainel } from '../painel';
 
 const API_URL = process.env.PANPAN_API_URL ?? 'http://localhost:8000';
 
@@ -77,8 +77,8 @@ async function buscarJson<T>(fetchFn: typeof fetch, caminho: string): Promise<T 
 	}
 }
 
-export const obterResumoPainel = (fetchFn: typeof fetch) =>
-	buscarJson<ResumoPainel>(fetchFn, '/v1/painel/resumo');
+export const obterResumoPainel = (fetchFn: typeof fetch, missao: Missao) =>
+	buscarJson<ResumoPainel>(fetchFn, `/v1/painel/resumo?missao=${missao}`);
 
 export const listarExploradas = (fetchFn: typeof fetch, params: URLSearchParams) =>
 	buscarJson<PaginaVulnerabilidades>(fetchFn, `/v1/vulnerabilidades/exploradas?${params}`);
