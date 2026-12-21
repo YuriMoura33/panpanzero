@@ -9,11 +9,12 @@ Legenda de status:
 - **Pendente:** depende de uma ação externa (conta, chave de API ou autorização por escrito do dono da fonte).
 - **Não verificada:** não conseguimos ler os termos. Nada entra até verificar.
 
-Verificação feita em **19/12/2026**. Termos mudam: quem mantém um coletor deve revisar a fonte quando os termos forem atualizados.
+Verificação feita em **19/12/2026** (CISA Vulnrichment em 21/12/2026). Termos mudam: quem mantém um coletor deve revisar a fonte quando os termos forem atualizados.
 
 | Fonte | Status | Licença ou termos | Pode reexportar? | Admiralty |
 |---|---|---|---|---|
 | CISA KEV | Aprovada | CC0 1.0 | Sim | A1 |
+| CISA Vulnrichment (SSVC) | Aprovada | CC0 1.0 | Sim | A2 |
 | NVD (NIST) | Aprovada com condições | Termos de uso da API | Sim, com aviso | A2 |
 | Lista CVE (Programa CVE) | Aprovada com condições | Licença da MITRE | Sim, com aviso de copyright | A2 |
 | FIRST EPSS | Aprovada com condições | Uso livre, atribuição pedida | **Não**, até confirmação | B2 |
@@ -43,6 +44,15 @@ A coluna **Admiralty** é uma avaliação do projeto, não da fonte. A letra med
 - **Coleta:** feed JSON público, sem chave: `https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json`, validado contra o [schema oficial](https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities_schema.json). A página não informa frequência de atualização; coletamos a cada 6 horas.
 - **Admiralty A1:** fonte governamental com histórico consistente, que se apresenta como fonte "authoritative" de vulnerabilidades exploradas ([catálogo](https://www.cisa.gov/known-exploited-vulnerabilities-catalog)).
 - **Implementação:** [`backend/src/panpanzero/fontes/cisa_kev.py`](../../backend/src/panpanzero/fontes/cisa_kev.py).
+
+### CISA Vulnrichment (pontos SSVC)
+
+- **O que é:** a CISA publica, para cada CVE analisada, os pontos de decisão SSVC Exploitation, Automatable e Technical Impact, num contêiner ADP "CISA ADP Vulnrichment" do registro CVE 5.
+- **Termos:** o repositório [cisagov/vulnrichment](https://github.com/cisagov/vulnrichment) está sob **CC0 1.0** (verificado em 21/12/2026 pela API do GitHub).
+- **Coleta:** só as CVEs do KEV, um arquivo por CVE em `raw.githubusercontent.com/cisagov/vulnrichment/develop/<ano>/<número ÷ 1000>xxx/<CVE>.json`. No máximo 400 por execução, a cada 6 horas; cada CVE é reconsultada após 7 dias (1 dia se ainda não tinha análise). A carga inicial do catálogo leva cerca de 5 execuções.
+- **Admiralty A2:** a fonte é a própria CISA (A); os pontos são uma avaliação de analista, sujeita a revisão (2).
+- **Decisão:** a tabela oficial de decisão vem do [guia SSVC da CISA](https://www.cisa.gov/sites/default/files/publications/cisa-ssvc-guide%20508c.pdf) (nov/2022) e está em [`backend/src/panpanzero/ssvc.py`](../../backend/src/panpanzero/ssvc.py). Veja a [ADR 0007](../adr/0007-priorizacao-ssvc.md).
+- **Implementação:** [`backend/src/panpanzero/fontes/cisa_vulnrichment.py`](../../backend/src/panpanzero/fontes/cisa_vulnrichment.py).
 
 ### NVD (National Vulnerability Database, NIST)
 

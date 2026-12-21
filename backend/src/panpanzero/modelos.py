@@ -86,3 +86,19 @@ class VulnerabilidadeExplorada(Base):
     versao_catalogo: Mapped[str] = mapped_column(String(64))
     primeira_coleta_em: Mapped[datetime] = mapped_column(DataHoraUTC())
     atualizado_em: Mapped[datetime] = mapped_column(DataHoraUTC())
+
+
+class AvaliacaoSsvc(Base):
+    """Pontos SSVC publicados pela CISA no Vulnrichment para uma CVE do KEV."""
+
+    __tablename__ = "avaliacao_ssvc"
+
+    cve_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    # "avaliada": a CISA publicou os pontos; "sem_avaliacao": não há registro ou pontos SSVC.
+    situacao: Mapped[str] = mapped_column(String(16))
+    exploracao: Mapped[str | None] = mapped_column(String(8))  # none, poc ou active
+    automatizavel: Mapped[bool | None]
+    impacto_tecnico: Mapped[str | None] = mapped_column(String(8))  # partial ou total
+    versao: Mapped[str | None] = mapped_column(String(16))
+    avaliada_em: Mapped[datetime | None] = mapped_column(DataHoraUTC())  # data da CISA
+    verificada_em: Mapped[datetime] = mapped_column(DataHoraUTC(), index=True)  # nossa consulta

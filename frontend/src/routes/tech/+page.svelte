@@ -1,6 +1,15 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { consultaCom, diasAntes, formatarData } from '../../lib/painel';
+	import SeletorMissao from '../../lib/components/SeletorMissao.svelte';
+	import SeloSsvc from '../../lib/components/SeloSsvc.svelte';
+	import {
+		DECISOES,
+		consultaCom,
+		diasAntes,
+		formatarData,
+		missaoValida,
+		type Ssvc
+	} from '../../lib/painel';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -8,6 +17,21 @@
 	const f = $derived(data.filtros);
 	const totalPaginas = $derived(lista ? Math.max(1, Math.ceil(lista.total / data.porPagina)) : 1);
 	const consultaFiltros = $derived(consultaCom(f));
+	const missao = $derived(missaoValida(f.missao));
+
+	const ROTULO_EXPLORACAO = { none: 'nenhuma', poc: 'prova de conceito', active: 'ativa' };
+	function explicar(s: Ssvc): string {
+		const partes = [
+			`Exploração ${ROTULO_EXPLORACAO[s.exploracao]}`,
+			s.automatizavel ? 'automatizável' : 'não automatizável',
+			s.impacto_tecnico === 'total' ? 'impacto técnico total' : 'impacto técnico parcial'
+		];
+		const nota =
+			s.exploracao_cisa !== s.exploracao
+				? ` (a CISA registrou "${s.exploracao_cisa}" antes de incluir no KEV)`
+				: '';
+		return partes.join(', ') + nota + '.';
+	}
 
 	const atalhos = [
 		{ rotulo: '7 dias', dias: 6 },
@@ -28,7 +52,12 @@
 		pelo que você usa e exporte para o seu fluxo de correção.
 	</p>
 
+	<div class="perfil">
+		<SeletorMissao {missao} manter={f} />
+	</div>
+
 	<form method="GET" class="filtros">
+		<input type="hidden" name="missao" value={missao} />
 		<label class="busca">
 			<span>Buscar</span>
 			<input name="busca" value={f.busca ?? ''} placeholder="CVE, fabricante, produto ou nome" />
@@ -45,20 +74,32 @@
 			<span>Até</span>
 			<input type="date" name="ate" value={f.ate ?? ''} />
 		</label>
+		<label>
+			<span>Prioridade SSVC</span>
+			<select name="decisao" value={f.decisao ?? ''}>
+				<option value="">Todas</option>
+				{#each DECISOES as d (d.valor)}
+					<option value={d.valor}>{d.valor} · {d.rotulo}</option>
+				{/each}
+				<option value="sem_avaliacao">Sem análise da CISA</option>
+			</select>
+		</label>
 		<label class="marcar">
 			<input type="checkbox" name="ransomware" value="true" checked={f.ransomware === 'true'} />
 			<span>Só com uso em ransomware</span>
 		</label>
 		<div class="acoes">
 			<button type="submit">Filtrar</button>
-			<a href={resolve('/tech')}>Limpar</a>
+			<a href="{resolve('/tech')}?missao={missao}">Limpar</a>
 		</div>
 	</form>
 
 	<p class="atalhos">
 		Período:
 		{#each atalhos as atalho (atalho.dias)}
-			<a href="{resolve('/tech')}?desde={diasAntes(atalho.dias)}">{atalho.rotulo}</a>
+			<a href="{resolve('/tech')}?desde={diasAntes(atalho.dias)}&missao={missao}">
+				{atalho.rotulo}
+			</a>
 		{/each}
 	</p>
 
@@ -89,6 +130,7 @@
 							<th>Incluída</th>
 							<th>Prazo CISA</th>
 							<th>Ransomware</th>
+							<th>SSVC</th>
 						</tr>
 					</thead>
 					<tbody>
@@ -121,6 +163,13 @@
 										<span class="fraco">Não confirmado</span>
 									{/if}
 								</td>
+								<td>
+									{#if v.ssvc}
+										<SeloSsvc decisao={v.ssvc.decisao} titulo={explicar(v.ssvc)} />
+									{:else}
+										<SeloSsvc decisao="sem_avaliacao" />
+									{/if}
+								</td>
 							</tr>
 						{/each}
 					</tbody>
@@ -144,7 +193,9 @@
 		<p class="fonte">
 			Fonte: {lista.atribuicao.fonte} ({lista.atribuicao.licenca}). O prazo é o definido pela CISA
 			para órgãos federais dos EUA e serve como referência de urgência. Links do CVE levam à NVD;
-			este produto usa dados da NVD mas não é endossado nem certificado por ela.
+			este produto usa dados da NVD mas não é endossado nem certificado por ela. A prioridade SSVC
+			usa os pontos publicados pela CISA no Vulnrichment (CC0 1.0) e a tabela oficial de decisão;
+			passe o mouse sobre o selo para ver os pontos.
 		</p>
 	{/if}
 </section>
@@ -164,12 +215,25 @@
 	.atalhos {
 		color: var(--muted);
 	}
+	.perfil {
+		margin-top: 1.5rem;
+	}
+	select {
+		background: var(--bg);
+		color: var(--text);
+		border: 1px solid var(--line);
+		border-radius: 8px;
+		padding: 0.5rem 0.65rem;
+		font: inherit;
+		font-size: 0.92rem;
+		color-scheme: dark;
+	}
 	.filtros {
 		display: flex;
 		flex-wrap: wrap;
 		gap: 0.75rem 1rem;
 		align-items: end;
-		margin-top: 1.5rem;
+		margin-top: 1rem;
 		padding: 1rem 1.1rem;
 		background: var(--surface);
 		border: 1px solid var(--line);

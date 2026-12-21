@@ -98,6 +98,8 @@ def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
     )
+    # Uma linha por requisição polui o log de fontes consultadas CVE a CVE.
+    logging.getLogger("httpx2").setLevel(logging.WARNING)
 
     with criar_cliente() as cliente:
         while True:

@@ -12,11 +12,25 @@ export type Cartao = {
 	filtro: Record<string, string>;
 };
 
+export type Missao = 'low' | 'medium' | 'high';
+export type DecisaoSsvc = 'Act' | 'Attend' | 'Track*' | 'Track';
+
+export type Ssvc = {
+	exploracao: 'none' | 'poc' | 'active';
+	exploracao_cisa: 'none' | 'poc' | 'active';
+	automatizavel: boolean;
+	impacto_tecnico: 'partial' | 'total';
+	missao: Missao;
+	decisao: DecisaoSsvc;
+	avaliada_em: string | null;
+};
+
 export type Semana = { inicio: string; total: number; ransomware: number };
 export type FornecedorContagem = { fornecedor: string; total: number; ransomware: number };
 
 export type ResumoPainel = {
 	referencia: string;
+	missao: Missao;
 	atualizado_em: string | null;
 	total_catalogo: number;
 	ultimos_7: number;
@@ -26,6 +40,7 @@ export type ResumoPainel = {
 	media_semanal: number;
 	semanas: Semana[];
 	fornecedores_30: FornecedorContagem[];
+	ssvc_30: { decisao: DecisaoSsvc | 'sem_avaliacao'; total: number }[];
 	cartoes: Cartao[];
 };
 
@@ -39,6 +54,7 @@ export type Vulnerabilidade = {
 	data_inclusao: string;
 	prazo: string;
 	uso_ransomware_conhecido: boolean | null;
+	ssvc: Ssvc | null;
 };
 
 export type PaginaVulnerabilidades = {
@@ -56,7 +72,15 @@ export const ROTULO_NIVEL: Record<NivelCartao, string> = {
 };
 
 /** Filtros aceitos pela visão técnica e repassados à API. */
-export const FILTROS = ['busca', 'fornecedor', 'desde', 'ate', 'ransomware'] as const;
+export const FILTROS = [
+	'busca',
+	'fornecedor',
+	'desde',
+	'ate',
+	'ransomware',
+	'decisao',
+	'missao'
+] as const;
 
 /** Copia só os filtros conhecidos e não vazios de uma URL. */
 export function filtrosDe(params: URLSearchParams): URLSearchParams {
@@ -122,3 +146,56 @@ export function consultaCom(filtros: Record<string, string>, pagina = 1): string
 	if (pagina > 1) p.set('pagina', String(pagina));
 	return p.toString();
 }
+
+/** Perfil SSVC "missão e bem-estar" (tabela 8 do guia da CISA), em linguagem simples. */
+export const MISSOES: { valor: Missao; rotulo: string; ajuda: string }[] = [
+	{
+		valor: 'low',
+		rotulo: 'Baixo',
+		ajuda:
+			'O produto afetado não sustenta funções essenciais e uma falha não causaria dano a pessoas.'
+	},
+	{
+		valor: 'medium',
+		rotulo: 'Médio',
+		ajuda:
+			'O produto apoia funções essenciais, ou uma falha causaria dano material (financeiro, físico, ambiental).'
+	},
+	{
+		valor: 'high',
+		rotulo: 'Alto',
+		ajuda: 'O produto é essencial para a missão, ou uma falha causaria dano irreversível a pessoas.'
+	}
+];
+
+export const missaoValida = (valor: string | null | undefined): Missao =>
+	valor === 'low' || valor === 'high' ? valor : 'medium';
+
+/** Decisões SSVC da CISA, da mais urgente para a menos, com o que a CISA recomenda. */
+export const DECISOES: { valor: DecisaoSsvc; rotulo: string; recomendacao: string }[] = [
+	{
+		valor: 'Act',
+		rotulo: 'Agir',
+		recomendacao: 'Corrigir o quanto antes, envolvendo a liderança.'
+	},
+	{
+		valor: 'Attend',
+		rotulo: 'Atender',
+		recomendacao: 'Corrigir antes do ciclo normal de atualizações.'
+	},
+	{
+		valor: 'Track*',
+		rotulo: 'Acompanhar de perto',
+		recomendacao: 'Ciclo normal, monitorando mudanças.'
+	},
+	{ valor: 'Track', rotulo: 'Acompanhar', recomendacao: 'Ciclo normal de atualizações.' }
+];
+
+export const ROTULO_DECISAO: Record<string, string> = {
+	...Object.fromEntries(DECISOES.map((d) => [d.valor, d.rotulo])),
+	sem_avaliacao: 'Sem análise da CISA'
+};
+
+/** Classe CSS da decisão (sem asterisco). */
+export const classeDecisao = (decisao: string) =>
+	decisao === 'Track*' ? 'track-mais' : decisao.toLowerCase();

@@ -2,7 +2,11 @@
 	import { resolve } from '$app/paths';
 	import BarrasRanking from '../../lib/components/BarrasRanking.svelte';
 	import ColunasSemanais from '../../lib/components/ColunasSemanais.svelte';
+	import SeletorMissao from '../../lib/components/SeletorMissao.svelte';
+	import SeloSsvc from '../../lib/components/SeloSsvc.svelte';
 	import {
+		DECISOES,
+		ROTULO_DECISAO,
 		ROTULO_NIVEL,
 		consultaCom,
 		diasAntes,
@@ -16,6 +20,10 @@
 	let { data }: PageProps = $props();
 	const r = $derived(data.resumo);
 	const desde30 = $derived(r ? diasAntes(29, r.referencia) : '');
+	const recomendacao: Record<string, string> = Object.fromEntries(
+		DECISOES.map((d) => [d.valor, d.recomendacao])
+	);
+	const maiorSsvc = $derived(r ? Math.max(1, ...r.ssvc_30.map((s) => s.total)) : 1);
 </script>
 
 <svelte:head>
@@ -40,6 +48,8 @@
 			{/if}
 		</p>
 
+		<SeletorMissao missao={r.missao} />
+
 		<h2 class="secao">Decisões da semana</h2>
 		<div class="cartoes">
 			{#each r.cartoes as cartao (cartao.titulo)}
@@ -57,7 +67,10 @@
 						<dd class="acao">{cartao.o_que_fazer}</dd>
 					</dl>
 					{#if cartao.evidencias.length}
-						<a class="evidencias" href="{resolve('/tech')}?{consultaCom(cartao.filtro)}">
+						<a
+							class="evidencias"
+							href="{resolve('/tech')}?{consultaCom({ ...cartao.filtro, missao: r.missao })}"
+						>
 							Ver {cartao.evidencias.length}
 							{cartao.evidencias.length === 1 ? 'vulnerabilidade' : 'vulnerabilidades'} na visão técnica
 							→
@@ -110,9 +123,42 @@
 			</section>
 		</div>
 
+		<section class="painel ssvc">
+			<h2>Prioridade de correção (SSVC)</h2>
+			<p class="sub">
+				Inclusões dos últimos 30 dias pela árvore de decisão da CISA, com impacto
+				{r.missao === 'low' ? 'baixo' : r.missao === 'high' ? 'alto' : 'médio'} na sua missão.
+			</p>
+			<ul class="lista-ssvc">
+				{#each r.ssvc_30 as item (item.decisao)}
+					<li>
+						<a
+							href="{resolve('/tech')}?{consultaCom({
+								desde: desde30,
+								decisao: item.decisao,
+								missao: r.missao
+							})}"
+						>
+							<SeloSsvc decisao={item.decisao} />
+							<span class="nome">{ROTULO_DECISAO[item.decisao]}</span>
+							<span class="trilho" aria-hidden="true">
+								<span class="barra" style:width="{(item.total / maiorSsvc) * 100}%"></span>
+							</span>
+							<span class="qtd">{item.total}</span>
+							<span class="rec">
+								{recomendacao[item.decisao] ?? 'A CISA ainda não publicou a análise.'}
+							</span>
+						</a>
+					</li>
+				{/each}
+			</ul>
+		</section>
+
 		<p class="fonte">
-			Fonte: CISA Known Exploited Vulnerabilities (CC0 1.0). As regras dos cartões estão no código
-			do projeto e podem ser discutidas por qualquer pessoa.
+			Fontes: CISA Known Exploited Vulnerabilities e CISA Vulnrichment (CC0 1.0). A decisão SSVC
+			segue a tabela oficial do guia da CISA (nov/2022); como toda falha do KEV tem exploração
+			confirmada, ela entra como "ativa". As regras dos cartões estão no código do projeto e podem
+			ser discutidas por qualquer pessoa.
 		</p>
 	{/if}
 </section>
@@ -269,6 +315,58 @@
 	.painel .sub {
 		margin: 0.15rem 0 1rem;
 		font-size: 0.85rem;
+	}
+	.ssvc {
+		margin-top: 1rem;
+	}
+	.lista-ssvc {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: grid;
+		gap: 0.15rem;
+	}
+	.lista-ssvc a {
+		display: grid;
+		grid-template-columns: 4.5rem minmax(9rem, 12rem) minmax(4rem, 1fr) 2.5rem minmax(0, 2fr);
+		align-items: center;
+		gap: 0.75rem;
+		padding: 0.35rem 0.4rem;
+		border-radius: 6px;
+		color: var(--text);
+		text-decoration: none;
+		font-size: 0.9rem;
+	}
+	.lista-ssvc a:hover,
+	.lista-ssvc a:focus-visible {
+		background: var(--surface-2);
+	}
+	.lista-ssvc .trilho {
+		height: 12px;
+	}
+	.lista-ssvc .barra {
+		display: block;
+		height: 100%;
+		min-width: 2px;
+		background: var(--serie);
+		border-radius: 0 4px 4px 0;
+	}
+	.lista-ssvc .qtd {
+		text-align: right;
+		font-variant-numeric: tabular-nums;
+	}
+	.lista-ssvc .rec {
+		color: var(--muted);
+		font-size: 0.84rem;
+	}
+	@media (max-width: 860px) {
+		.lista-ssvc a {
+			grid-template-columns: 4.5rem 1fr 2.5rem;
+		}
+		.lista-ssvc .trilho,
+		.lista-ssvc .rec {
+			display: none;
+		}
 	}
 	.fonte {
 		margin-top: 2rem;

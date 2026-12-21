@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { filtrosDe, formatarData, marcasDoEixo, percentual, variacao } from './painel';
+import {
+	classeDecisao,
+	filtrosDe,
+	formatarData,
+	marcasDoEixo,
+	missaoValida,
+	percentual,
+	variacao
+} from './painel';
 
 describe('filtrosDe', () => {
 	it('mantém só filtros conhecidos e preenchidos', () => {
@@ -30,5 +38,23 @@ describe('marcasDoEixo', () => {
 		expect(marcasDoEixo(17)).toEqual([0, 5, 10, 15, 20]);
 		expect(marcasDoEixo(3)).toEqual([0, 1, 2, 3]);
 		expect(marcasDoEixo(0)).toEqual([0]);
+	});
+});
+
+describe('SSVC', () => {
+	it('perfil inválido vira médio', () => {
+		expect(missaoValida('high')).toBe('high');
+		expect(missaoValida('maximo')).toBe('medium');
+		expect(missaoValida(null)).toBe('medium');
+	});
+
+	it('classe CSS da decisão sem asterisco', () => {
+		expect(classeDecisao('Track*')).toBe('track-mais');
+		expect(classeDecisao('Act')).toBe('act');
+	});
+
+	it('mantém decisão e perfil nos filtros', () => {
+		const p = filtrosDe(new URLSearchParams('decisao=Act&missao=high&pagina=2'));
+		expect(p.toString()).toBe('decisao=Act&missao=high');
 	});
 });

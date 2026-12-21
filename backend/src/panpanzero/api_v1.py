@@ -9,7 +9,7 @@ from typing import Annotated
 import httpx2
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, UploadFile
 from pydantic import BaseModel
-from sqlalchemy import Select, func, or_, select
+from sqlalchemy import Select, and_, false, func, or_, select
 from sqlalchemy.orm import Session
 
 from panpanzero.analise_email import LIMITE_BYTES, EmailInvalidoError, ResultadoAnalise, analisar
@@ -19,9 +19,10 @@ from panpanzero.db import obter_sessao
 from panpanzero.fontes import FONTES
 from panpanzero.fontes.cisa_kev import MANIFESTO as MANIFESTO_KEV
 from panpanzero.indicadores import IndicadorInvalidoError
-from panpanzero.modelos import ExecucaoColeta, VulnerabilidadeExplorada
+from panpanzero.modelos import AvaliacaoSsvc, ExecucaoColeta, VulnerabilidadeExplorada
 from panpanzero.painel import ResumoPainel, resumo
 from panpanzero.reputacao import PLUGINS
+from panpanzero.ssvc import DecisaoFiltro, MissaoBemEstar, SsvcOut, avaliar, combinacoes_com
 
 router = APIRouter(prefix="/v1")
 SessaoDep = Annotated[Session, Depends(obter_sessao)]
@@ -72,6 +73,7 @@ class VulnerabilidadeOut(BaseModel):
     cwes: list[str]
     presente_no_catalogo: bool
     atualizado_em: datetime
+    ssvc: SsvcOut | None = None
 
 
 class PaginaVulnerabilidades(BaseModel):
@@ -133,9 +135,29 @@ def _filtrar_exploradas(
     fornecedor: str | None,
     busca: str | None,
     incluir_retiradas: bool,
-) -> Select[tuple[VulnerabilidadeExplorada]]:
+    decisao: DecisaoFiltro | None = None,
+    missao: MissaoBemEstar = "medium",
+) -> Select[tuple[VulnerabilidadeExplorada, AvaliacaoSsvc]]:
     v = VulnerabilidadeExplorada
-    consulta = select(v)
+    a = AvaliacaoSsvc
+    consulta = select(v, a).outerjoin(a, a.cve_id == v.cve_id)
+    if decisao == "sem_avaliacao":
+        consulta = consulta.where(or_(a.cve_id.is_(None), a.situacao != "avaliada"))
+    elif decisao is not None:
+        # No KEV a exploração é confirmada: vale "active" (veja ssvc.avaliar).
+        # Entradas retiradas do catálogo usam o valor publicado pela CISA.
+        condicoes = [
+            and_(
+                or_(
+                    and_(v.presente_no_catalogo.is_(True), exploracao == "active"),
+                    and_(v.presente_no_catalogo.is_(False), a.exploracao == exploracao),
+                ),
+                a.automatizavel.is_(automatizavel),
+                a.impacto_tecnico == impacto,
+            )
+            for exploracao, automatizavel, impacto in combinacoes_com(decisao, missao)
+        ]
+        consulta = consulta.where(a.situacao == "avaliada", or_(false(), *condicoes))
     if not incluir_retiradas:
         consulta = consulta.where(v.presente_no_catalogo.is_(True))
     if desde is not None:
@@ -169,6 +191,13 @@ Busca = Annotated[
     str | None, Query(max_length=100, description="texto no CVE, fabricante, produto ou nome")
 ]
 IncluirRetiradas = Annotated[bool, Query(description="inclui entradas retiradas do catálogo")]
+FiltroDecisao = Annotated[
+    DecisaoFiltro | None, Query(description="decisão SSVC para o perfil de missão escolhido")
+]
+Missao = Annotated[
+    MissaoBemEstar,
+    Query(description="SSVC: impacto na sua missão e no bem-estar (low, medium ou high)"),
+]
 
 
 def _atribuicao_kev() -> Atribuicao:
@@ -193,26 +222,41 @@ def listar_exploradas(
     fornecedor: Fornecedor = None,
     busca: Busca = None,
     incluir_retiradas: IncluirRetiradas = False,
+    decisao: FiltroDecisao = None,
+    missao: Missao = "medium",
     limite: Annotated[int, Query(ge=1, le=200)] = 50,
     deslocamento: Annotated[int, Query(ge=0, le=100_000)] = 0,
 ) -> PaginaVulnerabilidades:
     """Vulnerabilidades com exploração ativa confirmada, das mais recentes para as mais antigas."""
-    consulta = _filtrar_exploradas(desde, ate, ransomware, fornecedor, busca, incluir_retiradas)
+    consulta = _filtrar_exploradas(
+        desde, ate, ransomware, fornecedor, busca, incluir_retiradas, decisao, missao
+    )
     total = sessao.scalar(select(func.count()).select_from(consulta.order_by(None).subquery())) or 0
-    itens = sessao.scalars(consulta.limit(limite).offset(deslocamento)).all()
+    linhas = sessao.execute(consulta.limit(limite).offset(deslocamento)).all()
     return PaginaVulnerabilidades(
         total=total,
         limite=limite,
         deslocamento=deslocamento,
         atribuicao=_atribuicao_kev(),
-        itens=[VulnerabilidadeOut.model_validate(v, from_attributes=True) for v in itens],
+        itens=[_saida(v, a, missao) for v, a in linhas],
     )
+
+
+def _saida(
+    v: VulnerabilidadeExplorada, a: AvaliacaoSsvc | None, missao: MissaoBemEstar
+) -> VulnerabilidadeOut:
+    saida = VulnerabilidadeOut.model_validate(v, from_attributes=True)
+    saida.ssvc = avaliar(a, missao, v.presente_no_catalogo)
+    return saida
 
 
 LIMITE_CSV = 5000
 COLUNAS_CSV = [
     "cve_id", "fornecedor", "produto", "nome", "data_inclusao", "prazo",
     "uso_ransomware_conhecido", "acao_requerida",
+]  # fmt: skip
+COLUNAS_CSV_SSVC = [
+    "ssvc_exploracao", "ssvc_automatizavel", "ssvc_impacto_tecnico", "ssvc_missao", "ssvc_decisao",
 ]  # fmt: skip
 
 
@@ -230,17 +274,26 @@ def exportar_exploradas(
     fornecedor: Fornecedor = None,
     busca: Busca = None,
     incluir_retiradas: IncluirRetiradas = False,
+    decisao: FiltroDecisao = None,
+    missao: Missao = "medium",
 ) -> Response:
-    """Exporta a seleção em CSV (até 5.000 linhas). O CISA KEV é CC0: pode ser redistribuído."""
-    consulta = _filtrar_exploradas(desde, ate, ransomware, fornecedor, busca, incluir_retiradas)
+    """Exporta a seleção em CSV (até 5.000 linhas). KEV e Vulnrichment são CC0."""
+    consulta = _filtrar_exploradas(
+        desde, ate, ransomware, fornecedor, busca, incluir_retiradas, decisao, missao
+    )
     saida = io.StringIO()
     escritor = csv.writer(saida, lineterminator="\n")
-    escritor.writerow(COLUNAS_CSV)
-    for v in sessao.scalars(consulta.limit(LIMITE_CSV)):
-        linha = [getattr(v, c) for c in COLUNAS_CSV]
+    escritor.writerow(COLUNAS_CSV + COLUNAS_CSV_SSVC)
+    for v, a in sessao.execute(consulta.limit(LIMITE_CSV)):
+        s = avaliar(a, missao, v.presente_no_catalogo)
+        linha = [getattr(v, c) for c in COLUNAS_CSV] + (
+            [s.exploracao, s.automatizavel, s.impacto_tecnico, s.missao, s.decisao]
+            if s
+            else ["", "", "", missao, ""]
+        )
         # Evita que planilhas interpretem textos como fórmulas (injeção de CSV).
         escritor.writerow(
-            ["'" + x if isinstance(x, str) and x[:1] in "=+-@\t\r" else x for x in linha]
+            ["'" + x if isinstance(x, str) and x and x[0] in "=+-@\t\r" else x for x in linha]
         )
     return Response(
         content=saida.getvalue(),
@@ -255,9 +308,10 @@ def resumo_painel(
     referencia: Annotated[
         date | None, Query(description="data de referência (padrão: hoje, em UTC)")
     ] = None,
+    missao: Missao = "medium",
 ) -> ResumoPainel:
-    """Números, tendência semanal e cartões de decisão a partir do CISA KEV."""
-    return resumo(sessao, referencia or datetime.now(UTC).date())
+    """Números, tendência semanal e cartões de decisão a partir do CISA KEV e do SSVC."""
+    return resumo(sessao, referencia or datetime.now(UTC).date(), missao)
 
 
 @router.post("/analise/email", response_model=ResultadoAnalise, tags=["análise"])
