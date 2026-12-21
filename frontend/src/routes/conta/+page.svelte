@@ -42,6 +42,31 @@
 	</section>
 
 	<section class="bloco">
+		<h2>Alertas por e-mail</h2>
+		<p class="ajuda">
+			Um e-mail logo após cada coleta quando entra no catálogo da CISA uma falha já usada por
+			ransomware (Mayday) ou, se escolher, com decisão SSVC Act no seu perfil acima (Pan-Pan). Cada
+			falha é avisada uma vez, e todo e-mail tem um link para sair.
+		</p>
+		{#if !data.alertas.email_configurado}
+			<p class="ajuda">
+				O envio de e-mail ainda não está configurado nesta instalação: a inscrição fica salva e
+				passa a valer quando ele estiver.
+			</p>
+		{/if}
+		<form method="POST" action="?/alertas" class="linha">
+			<select name="niveis" value={data.alertas.niveis ?? ''} aria-label="Alertas por e-mail">
+				<option value="">Não receber</option>
+				<option value="mayday">Só Mayday (ransomware)</option>
+				<option value="mayday_panpan">Mayday e Pan-Pan (SSVC Act)</option>
+			</select>
+			<button type="submit">Salvar</button>
+		</form>
+		{#if msg('alertas')?.erro}<p class="erro" role="alert">{msg('alertas')?.erro}</p>{/if}
+		{#if msg('alertas')?.ok}<p class="ok" role="status">{msg('alertas')?.ok}</p>{/if}
+	</section>
+
+	<section class="bloco">
 		<h2>Verificação em duas etapas</h2>
 		{#if u.totp_ativo}
 			<p>Ativa. Para gerar códigos de recuperação novos (os antigos deixam de valer):</p>

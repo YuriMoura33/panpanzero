@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from panpanzero import __version__, api_contas, api_v1
+from panpanzero import __version__, api_alertas, api_contas, api_v1
 from panpanzero.config import get_settings
 
 
@@ -39,6 +39,8 @@ def create_app() -> FastAPI:
 
     app.include_router(api_v1.router)
     app.include_router(api_contas.router)
+    app.include_router(api_alertas.conta)
+    app.include_router(api_alertas.publico)
     return app
 
 

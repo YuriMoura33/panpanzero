@@ -56,6 +56,12 @@ O dono, logado com 2FA, também consulta o VirusTotal e o AbuseIPDB na página *
 
 Com o SMTP configurado ([passo a passo do Amazon SES](email-ses.md)), convites e links de redefinição vão direto para a pessoa, e cada conta recebe avisos de segurança (senha trocada, 2FA ativado, códigos novos, Google ou GitHub ligado ou desligado, conta excluída). Sem SMTP, a tela mostra o link para você copiar, como antes.
 
-## 8. Dados de cada pessoa (LGPD)
+## 8. Alertas por e-mail
+
+Cada pessoa escolhe em **Minha conta → Alertas por e-mail**: não receber, só Mayday (falha nova já usada por ransomware) ou Mayday e Pan-Pan (também decisão SSVC Act no perfil dela). O envio acontece logo após cada coleta, e cada falha é avisada uma vez. Todo e-mail tem descadastro em um clique e um link para sair. Decisão completa no [ADR 0012](../adr/0012-alertas-por-email.md).
+
+Na publicação, o proxy precisa encaminhar `/v1/*` para a API: é por lá que o provedor de e-mail confirma o descadastro em um clique.
+
+## 9. Dados de cada pessoa (LGPD)
 
 Cada pessoa pode, em **Minha conta**, baixar todos os dados guardados sobre ela (JSON) e excluir a própria conta. O último dono não pode se excluir: convide outro dono antes.

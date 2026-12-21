@@ -12,23 +12,43 @@ import {
 } from '../../lib/server/conta';
 import type { Actions, PageServerLoad } from './$types';
 
+type NiveisAlerta = 'mayday' | 'mayday_panpan' | null;
+
 export const load: PageServerLoad = async ({ locals, fetch, url }) => {
 	if (!locals.usuario) redirect(303, '/entrar');
 	if (locals.usuario.precisa_ativar_2fa) redirect(303, '/conta/2fa');
-	const [provedores, vinculos] = await Promise.all([
+	const [provedores, vinculos, alertas] = await Promise.all([
 		listarProvedores(fetch),
-		chamar<VinculoOAuth[]>(fetch, 'GET', '/oauth/vinculos', { token: locals.token })
+		chamar<VinculoOAuth[]>(fetch, 'GET', '/oauth/vinculos', { token: locals.token }),
+		chamar<{ niveis: NiveisAlerta; email_configurado: boolean }>(fetch, 'GET', '/alertas', {
+			token: locals.token
+		})
 	]);
 	const ligado = url.searchParams.get('ligado');
 	return {
 		usuario: locals.usuario,
 		provedores,
 		vinculos: vinculos.ok ? vinculos.dados : [],
+		alertas: alertas.ok ? alertas.dados : { niveis: null, email_configurado: false },
 		ligado: ligado && provedorValido(ligado) ? ligado : null
 	};
 };
 
 export const actions = {
+	alertas: async ({ request, locals, fetch }) => {
+		const escolha = texto(await request.formData(), 'niveis');
+		const niveis: NiveisAlerta =
+			escolha === 'mayday' || escolha === 'mayday_panpan' ? escolha : null;
+		const resposta = await chamar(fetch, 'PUT', '/alertas', {
+			token: locals.token,
+			corpo: { niveis }
+		});
+		if (!resposta.ok) return fail(resposta.status, { secao: 'alertas', erro: resposta.mensagem });
+		return {
+			secao: 'alertas',
+			ok: niveis ? 'Inscrição salva.' : 'Você não vai mais receber alertas por e-mail.'
+		};
+	},
 	preferencias: async ({ request, locals, fetch }) => {
 		const missao = texto(await request.formData(), 'missao');
 		const resposta = await chamar(fetch, 'PUT', '/preferencias', {

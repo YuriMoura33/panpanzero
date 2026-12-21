@@ -213,3 +213,29 @@ class EstadoOAuth(Base):
     verificador_cifrado: Mapped[str] = mapped_column(Text)
     nonce: Mapped[str] = mapped_column(String(64))
     expira_em: Mapped[datetime] = mapped_column(DataHoraUTC(), index=True)
+
+
+class AssinaturaAlerta(Base):
+    """Inscrição de uma conta nos alertas por e-mail (ADR 0012). Sem linha, sem alerta."""
+
+    __tablename__ = "assinatura_alerta"
+
+    usuario_id: Mapped[int] = mapped_column(
+        ForeignKey("usuario.id", ondelete="CASCADE"), primary_key=True
+    )
+    # "mayday" (só falhas já usadas por ransomware) ou "mayday_panpan" (também SSVC Act).
+    niveis: Mapped[str] = mapped_column(String(16))
+    # Muda a cada nova inscrição: invalida os links de descadastro de e-mails antigos.
+    criada_em: Mapped[datetime] = mapped_column(DataHoraUTC())
+
+
+class AlertaEnviado(Base):
+    """CVE já avisada a uma conta, para não repetir o alerta. Apagada após 30 dias."""
+
+    __tablename__ = "alerta_enviado"
+
+    usuario_id: Mapped[int] = mapped_column(
+        ForeignKey("usuario.id", ondelete="CASCADE"), primary_key=True
+    )
+    cve_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    enviado_em: Mapped[datetime] = mapped_column(DataHoraUTC(), index=True)
