@@ -161,6 +161,27 @@ jobs:
         with:
           tofu_version: "1.13.12"
           tofu_wrapper: false
+      - name: Scripts do servidor (shellcheck)
+        run: shellcheck deploy/producao/*.sh
+      - name: Backup e restauração do banco
+        env:
+          PANPAN_BACKUP_DIR: ${{ runner.temp }}/backups
+          PANPAN_RESTAURAR_SEM_PERGUNTAR: sim
+        run: |
+          sudo apt-get install -y -qq age > /dev/null
+          age-keygen -o "$RUNNER_TEMP/chave.txt" 2> /dev/null
+          publica=$(age-keygen -y "$RUNNER_TEMP/chave.txt")
+          printf 'POSTGRES_PASSWORD=ci\nPANPAN_BACKUP_DESTINATARIO=%s\n' "$publica" > deploy/.env
+          psql() { docker compose -f deploy/compose.yaml exec -T db psql -U panpanzero -d panpanzero -tA -c "$1"; }
+          docker compose -f deploy/compose.yaml up -d --wait db
+          psql "CREATE TABLE teste (id int, nome text); INSERT INTO teste VALUES (1, 'antes do backup');"
+          deploy/producao/backup.sh
+          arquivo=$(ls "$PANPAN_BACKUP_DIR"/diario/*.dump.age)
+          head -c 21 "$arquivo" | grep -q "age-encryption.org/v1"  # saiu cifrado
+          psql "DROP TABLE teste;"
+          deploy/producao/restaurar.sh "$arquivo" "$RUNNER_TEMP/chave.txt"
+          test "$(psql "SELECT nome FROM teste WHERE id = 1;")" = "antes do backup"
+          docker compose -f deploy/compose.yaml down -v
       - name: Infraestrutura da Oracle (OpenTofu)
         run: |
           tofu fmt -check -recursive deploy/oci
