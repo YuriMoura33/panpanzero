@@ -10,7 +10,7 @@ type Membro = {
 	criado_em: string;
 	ultimo_acesso_em: string | null;
 };
-type Link = { caminho: string; email: string; expira_em: string };
+type Link = { caminho: string; email: string; expira_em: string; email_enviado?: boolean };
 
 export const load: PageServerLoad = async ({ locals, fetch }) => {
 	if (!locals.usuario) redirect(303, '/entrar');
@@ -21,7 +21,13 @@ export const load: PageServerLoad = async ({ locals, fetch }) => {
 };
 
 function comLink(origem: string, link: Link, acao: string) {
-	return { acao, email: link.email, expira_em: link.expira_em, url: `${origem}${link.caminho}` };
+	return {
+		acao,
+		email: link.email,
+		expira_em: link.expira_em,
+		url: `${origem}${link.caminho}`,
+		enviado: link.email_enviado === true
+	};
 }
 
 export const actions = {

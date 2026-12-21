@@ -41,7 +41,26 @@ class Settings(BaseSettings):
     virustotal_chave: SecretStr | None = None
     abuseipdb_chave: SecretStr | None = None
 
-    @field_validator("virustotal_chave", "abuseipdb_chave", mode="before")
+    # E-mail por SMTP (ADR 0011), por exemplo o Amazon SES em São Paulo:
+    # host email-smtp.sa-east-1.amazonaws.com, porta 587 (STARTTLS) ou 465 (TLS direto).
+    # Sem host, usuário e senha, nada é enviado e o dono copia os links, como antes.
+    smtp_host: str | None = None
+    smtp_porta: int = 587
+    smtp_usuario: str | None = None
+    smtp_senha: SecretStr | None = None
+    email_remetente: str = "Pan-Pan Zero <no-reply@panpanzero.com.br>"
+    # Contato mostrado no rodapé dos e-mails (opcional).
+    email_contato: str | None = None
+
+    @field_validator(
+        "virustotal_chave",
+        "abuseipdb_chave",
+        "smtp_host",
+        "smtp_usuario",
+        "smtp_senha",
+        "email_contato",
+        mode="before",
+    )
     @classmethod
     def _vazia_e_ausente(cls, valor: object) -> object:
         # O Compose passa a variável vazia quando ela não está no .env.

@@ -14,8 +14,9 @@
 	<p class="eyebrow">Minha conta · <a href={resolve('/conta')}>voltar</a></p>
 	<h1>Membros e convites</h1>
 	<p class="ajuda">
-		As contas são criadas por convite. O link vale uma vez, por 7 dias; envie pelo canal que
-		preferir. Quem tem o link cria a conta, então não o publique.
+		As contas são criadas por convite. O link vale uma vez, por 7 dias. Com o e-mail configurado,
+		ele vai direto para a pessoa; senão, envie pelo canal que preferir. Quem tem o link cria a
+		conta, então não o publique.
 	</p>
 
 	{#if form?.erro}<p class="erro" role="alert">{form.erro}</p>{/if}
@@ -23,7 +24,10 @@
 		<div class="bloco destaque" role="status">
 			<p>
 				Link de {form.acao} para <strong>{form.email}</strong> (vale até
-				{formatarDataHora(form.expira_em)}):
+				{formatarDataHora(form.expira_em)}).
+				{form.enviado
+					? 'Enviamos o link por e-mail. Se a pessoa não receber, copie e envie você mesmo:'
+					: 'O e-mail não foi enviado (não configurado ou falhou). Copie e envie pelo canal que preferir:'}
 			</p>
 			<input class="link-gerado" readonly value={form.url} aria-label="Link gerado" />
 		</div>

@@ -52,6 +52,10 @@ Opcional. Depois de criar os apps OAuth ([passo a passo](login-google-github.md)
 
 O dono, logado com 2FA, também consulta o VirusTotal e o AbuseIPDB na página **Analisar indicador**, com as próprias chaves. Membros não usam o modo pessoal. Passo a passo: [modo-pessoal.md](modo-pessoal.md).
 
-## 7. Dados de cada pessoa (LGPD)
+## 7. E-mail
+
+Com o SMTP configurado ([passo a passo do Amazon SES](email-ses.md)), convites e links de redefinição vão direto para a pessoa, e cada conta recebe avisos de segurança (senha trocada, 2FA ativado, códigos novos, Google ou GitHub ligado ou desligado, conta excluída). Sem SMTP, a tela mostra o link para você copiar, como antes.
+
+## 8. Dados de cada pessoa (LGPD)
 
 Cada pessoa pode, em **Minha conta**, baixar todos os dados guardados sobre ela (JSON) e excluir a própria conta. O último dono não pode se excluir: convide outro dono antes.
