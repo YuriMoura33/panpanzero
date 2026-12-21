@@ -3,6 +3,7 @@
 
 import type { ResultadoAnalise } from '../analise-email';
 import type { ResultadoIndicador } from '../analise-indicador';
+import type { PaginaVulnerabilidades, ResumoPainel } from '../painel';
 
 const API_URL = process.env.PANPAN_API_URL ?? 'http://localhost:8000';
 
@@ -63,5 +64,42 @@ export async function analisarIndicador(
 		return { ok: false, status: 400, mensagem };
 	} catch {
 		return { ok: false, status: 502, mensagem: 'O serviço de consulta está indisponível.' };
+	}
+}
+
+/** Busca JSON na API; devolve null se a API estiver fora ou responder com erro. */
+async function buscarJson<T>(fetchFn: typeof fetch, caminho: string): Promise<T | null> {
+	try {
+		const resposta = await fetchFn(`${API_URL}${caminho}`, { signal: AbortSignal.timeout(15000) });
+		return resposta.ok ? ((await resposta.json()) as T) : null;
+	} catch {
+		return null;
+	}
+}
+
+export const obterResumoPainel = (fetchFn: typeof fetch) =>
+	buscarJson<ResumoPainel>(fetchFn, '/v1/painel/resumo');
+
+export const listarExploradas = (fetchFn: typeof fetch, params: URLSearchParams) =>
+	buscarJson<PaginaVulnerabilidades>(fetchFn, `/v1/vulnerabilidades/exploradas?${params}`);
+
+/** Repassa o CSV da API ao navegador, sem guardar nada. */
+export async function exportarExploradasCsv(
+	fetchFn: typeof fetch,
+	params: URLSearchParams
+): Promise<Response> {
+	try {
+		const resposta = await fetchFn(`${API_URL}/v1/vulnerabilidades/exploradas.csv?${params}`, {
+			signal: AbortSignal.timeout(30000)
+		});
+		if (!resposta.ok) return new Response('Exportação indisponível.', { status: 502 });
+		return new Response(resposta.body, {
+			headers: {
+				'content-type': 'text/csv; charset=utf-8',
+				'content-disposition': 'attachment; filename="cisa-kev-panpanzero.csv"'
+			}
+		});
+	} catch {
+		return new Response('Exportação indisponível.', { status: 502 });
 	}
 }

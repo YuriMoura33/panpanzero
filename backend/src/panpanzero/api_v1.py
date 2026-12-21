@@ -1,13 +1,15 @@
 """API pública v1: fontes, vulnerabilidades exploradas e análises de e-mail e de indicadores."""
 
+import csv
+import io
 from collections.abc import Iterator
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from typing import Annotated
 
 import httpx2
-from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, UploadFile
 from pydantic import BaseModel
-from sqlalchemy import func, select
+from sqlalchemy import Select, func, or_, select
 from sqlalchemy.orm import Session
 
 from panpanzero.analise_email import LIMITE_BYTES, EmailInvalidoError, ResultadoAnalise, analisar
@@ -18,6 +20,7 @@ from panpanzero.fontes import FONTES
 from panpanzero.fontes.cisa_kev import MANIFESTO as MANIFESTO_KEV
 from panpanzero.indicadores import IndicadorInvalidoError
 from panpanzero.modelos import ExecucaoColeta, VulnerabilidadeExplorada
+from panpanzero.painel import ResumoPainel, resumo
 from panpanzero.reputacao import PLUGINS
 
 router = APIRouter(prefix="/v1")
@@ -123,6 +126,60 @@ def listar_fontes(sessao: SessaoDep) -> list[FonteOut]:
     return saida
 
 
+def _filtrar_exploradas(
+    desde: date | None,
+    ate: date | None,
+    ransomware: bool | None,
+    fornecedor: str | None,
+    busca: str | None,
+    incluir_retiradas: bool,
+) -> Select[tuple[VulnerabilidadeExplorada]]:
+    v = VulnerabilidadeExplorada
+    consulta = select(v)
+    if not incluir_retiradas:
+        consulta = consulta.where(v.presente_no_catalogo.is_(True))
+    if desde is not None:
+        consulta = consulta.where(v.data_inclusao >= desde)
+    if ate is not None:
+        consulta = consulta.where(v.data_inclusao <= ate)
+    if ransomware is not None:
+        consulta = consulta.where(v.uso_ransomware_conhecido.is_(ransomware))
+    if fornecedor:
+        consulta = consulta.where(func.lower(v.fornecedor) == fornecedor.strip().lower())
+    if busca and (termo := busca.strip().lower()):
+        # Curingas do LIKE digitados pela pessoa são procurados como texto comum.
+        escapado = termo.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        padrao = f"%{escapado}%"
+        consulta = consulta.where(
+            or_(
+                func.lower(v.cve_id).like(padrao, escape="\\"),
+                func.lower(v.fornecedor).like(padrao, escape="\\"),
+                func.lower(v.produto).like(padrao, escape="\\"),
+                func.lower(v.nome).like(padrao, escape="\\"),
+            )
+        )
+    return consulta.order_by(v.data_inclusao.desc(), v.cve_id.desc())
+
+
+Desde = Annotated[date | None, Query(description="incluídas a partir desta data")]
+Ate = Annotated[date | None, Query(description="incluídas até esta data")]
+Ransomware = Annotated[bool | None, Query(description="só as com uso em ransomware confirmado")]
+Fornecedor = Annotated[str | None, Query(max_length=200)]
+Busca = Annotated[
+    str | None, Query(max_length=100, description="texto no CVE, fabricante, produto ou nome")
+]
+IncluirRetiradas = Annotated[bool, Query(description="inclui entradas retiradas do catálogo")]
+
+
+def _atribuicao_kev() -> Atribuicao:
+    return Atribuicao(
+        fonte=MANIFESTO_KEV.nome,
+        texto=MANIFESTO_KEV.atribuicao,
+        licenca=MANIFESTO_KEV.licenca,
+        licenca_url=MANIFESTO_KEV.licenca_url,
+    )
+
+
 @router.get(
     "/vulnerabilidades/exploradas",
     response_model=PaginaVulnerabilidades,
@@ -130,50 +187,77 @@ def listar_fontes(sessao: SessaoDep) -> list[FonteOut]:
 )
 def listar_exploradas(
     sessao: SessaoDep,
-    desde: Annotated[date | None, Query(description="incluídas a partir desta data")] = None,
-    ransomware: Annotated[
-        bool | None, Query(description="só as com uso em ransomware confirmado")
-    ] = None,
-    fornecedor: Annotated[str | None, Query(max_length=200)] = None,
-    incluir_retiradas: Annotated[
-        bool, Query(description="inclui entradas retiradas do catálogo")
-    ] = False,
+    desde: Desde = None,
+    ate: Ate = None,
+    ransomware: Ransomware = None,
+    fornecedor: Fornecedor = None,
+    busca: Busca = None,
+    incluir_retiradas: IncluirRetiradas = False,
     limite: Annotated[int, Query(ge=1, le=200)] = 50,
     deslocamento: Annotated[int, Query(ge=0, le=100_000)] = 0,
 ) -> PaginaVulnerabilidades:
     """Vulnerabilidades com exploração ativa confirmada, das mais recentes para as mais antigas."""
-    consulta = select(VulnerabilidadeExplorada)
-    if not incluir_retiradas:
-        consulta = consulta.where(VulnerabilidadeExplorada.presente_no_catalogo.is_(True))
-    if desde is not None:
-        consulta = consulta.where(VulnerabilidadeExplorada.data_inclusao >= desde)
-    if ransomware is not None:
-        consulta = consulta.where(VulnerabilidadeExplorada.uso_ransomware_conhecido.is_(ransomware))
-    if fornecedor:
-        consulta = consulta.where(
-            func.lower(VulnerabilidadeExplorada.fornecedor) == fornecedor.strip().lower()
-        )
-    total = sessao.scalar(select(func.count()).select_from(consulta.subquery())) or 0
-    itens = sessao.scalars(
-        consulta.order_by(
-            VulnerabilidadeExplorada.data_inclusao.desc(),
-            VulnerabilidadeExplorada.cve_id.desc(),
-        )
-        .limit(limite)
-        .offset(deslocamento)
-    ).all()
+    consulta = _filtrar_exploradas(desde, ate, ransomware, fornecedor, busca, incluir_retiradas)
+    total = sessao.scalar(select(func.count()).select_from(consulta.order_by(None).subquery())) or 0
+    itens = sessao.scalars(consulta.limit(limite).offset(deslocamento)).all()
     return PaginaVulnerabilidades(
         total=total,
         limite=limite,
         deslocamento=deslocamento,
-        atribuicao=Atribuicao(
-            fonte=MANIFESTO_KEV.nome,
-            texto=MANIFESTO_KEV.atribuicao,
-            licenca=MANIFESTO_KEV.licenca,
-            licenca_url=MANIFESTO_KEV.licenca_url,
-        ),
+        atribuicao=_atribuicao_kev(),
         itens=[VulnerabilidadeOut.model_validate(v, from_attributes=True) for v in itens],
     )
+
+
+LIMITE_CSV = 5000
+COLUNAS_CSV = [
+    "cve_id", "fornecedor", "produto", "nome", "data_inclusao", "prazo",
+    "uso_ransomware_conhecido", "acao_requerida",
+]  # fmt: skip
+
+
+@router.get(
+    "/vulnerabilidades/exploradas.csv",
+    response_class=Response,
+    tags=["vulnerabilidades"],
+    responses={200: {"content": {"text/csv": {}}}},
+)
+def exportar_exploradas(
+    sessao: SessaoDep,
+    desde: Desde = None,
+    ate: Ate = None,
+    ransomware: Ransomware = None,
+    fornecedor: Fornecedor = None,
+    busca: Busca = None,
+    incluir_retiradas: IncluirRetiradas = False,
+) -> Response:
+    """Exporta a seleção em CSV (até 5.000 linhas). O CISA KEV é CC0: pode ser redistribuído."""
+    consulta = _filtrar_exploradas(desde, ate, ransomware, fornecedor, busca, incluir_retiradas)
+    saida = io.StringIO()
+    escritor = csv.writer(saida, lineterminator="\n")
+    escritor.writerow(COLUNAS_CSV)
+    for v in sessao.scalars(consulta.limit(LIMITE_CSV)):
+        linha = [getattr(v, c) for c in COLUNAS_CSV]
+        # Evita que planilhas interpretem textos como fórmulas (injeção de CSV).
+        escritor.writerow(
+            ["'" + x if isinstance(x, str) and x[:1] in "=+-@\t\r" else x for x in linha]
+        )
+    return Response(
+        content=saida.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="cisa-kev-panpanzero.csv"'},
+    )
+
+
+@router.get("/painel/resumo", response_model=ResumoPainel, tags=["painel"])
+def resumo_painel(
+    sessao: SessaoDep,
+    referencia: Annotated[
+        date | None, Query(description="data de referência (padrão: hoje, em UTC)")
+    ] = None,
+) -> ResumoPainel:
+    """Números, tendência semanal e cartões de decisão a partir do CISA KEV."""
+    return resumo(sessao, referencia or datetime.now(UTC).date())
 
 
 @router.post("/analise/email", response_model=ResultadoAnalise, tags=["análise"])
