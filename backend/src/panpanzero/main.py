@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from panpanzero import __version__, api_v1
+from panpanzero import __version__, api_contas, api_v1
 from panpanzero.config import get_settings
 
 
@@ -22,6 +22,9 @@ def create_app() -> FastAPI:
         description="Inteligência de ameaças aberta para apoio à decisão. Aja antes do Mayday.",
         license_info={"name": "AGPL-3.0-only", "identifier": "AGPL-3.0-only"},
     )
+    if settings.environment == "production" and settings.chave_secreta is None:
+        # Sem ela, o 2FA não funciona: melhor não subir do que falhar no primeiro login.
+        raise RuntimeError("defina PANPAN_CHAVE_SECRETA antes de subir em produção")
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
@@ -35,6 +38,7 @@ def create_app() -> FastAPI:
         return Health(status="ok", version=__version__, environment=settings.environment)
 
     app.include_router(api_v1.router)
+    app.include_router(api_contas.router)
     return app
 
 

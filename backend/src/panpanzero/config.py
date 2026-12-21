@@ -5,6 +5,7 @@ Nunca coloque segredos no código.
 
 from functools import lru_cache
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from panpanzero import __version__
@@ -21,6 +22,9 @@ class Settings(BaseSettings):
     # Identificação enviada às fontes de dados nas coletas.
     user_agent: str = f"PanPanZero/{__version__}"
     http_timeout_segundos: float = 60.0
+    # Chave Fernet que cifra os segredos de 2FA. Obrigatória em produção. Gere com:
+    # python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+    chave_secreta: SecretStr | None = None
 
 
 @lru_cache

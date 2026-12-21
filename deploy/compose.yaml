@@ -28,6 +28,7 @@ services:
     environment:
       PANPAN_ENVIRONMENT: ${PANPAN_ENVIRONMENT:-development}
       PANPAN_DATABASE_URL: postgresql://panpanzero:${POSTGRES_PASSWORD}@db:5432/panpanzero
+      PANPAN_CHAVE_SECRETA: ${PANPAN_CHAVE_SECRETA:-}
     depends_on:
       db:
         condition: service_healthy

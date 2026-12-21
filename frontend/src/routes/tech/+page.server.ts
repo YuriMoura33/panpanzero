@@ -4,8 +4,11 @@ import type { PageServerLoad } from './$types';
 
 const POR_PAGINA = 50;
 
-export const load: PageServerLoad = async ({ url, fetch }) => {
+export const load: PageServerLoad = async ({ url, fetch, locals }) => {
 	const filtros = filtrosDe(url.searchParams);
+	// Sem ?missao= na URL, vale o perfil salvo na conta.
+	const preferida = locals.usuario?.preferencias.missao;
+	if (!filtros.has('missao') && preferida) filtros.set('missao', preferida);
 	const pagina = Math.max(1, Number.parseInt(url.searchParams.get('pagina') ?? '1', 10) || 1);
 	const consulta = new URLSearchParams(filtros);
 	consulta.set('limite', String(POR_PAGINA));

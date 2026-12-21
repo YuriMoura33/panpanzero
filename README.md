@@ -37,6 +37,8 @@ docker compose -f deploy/compose.yaml up --build
 - API: http://localhost:8000/health
 - Interface: http://localhost:3000
 
+As contas são criadas por convite. Para criar o primeiro dono e convidar pessoas, veja [`docs/operacao/contas.md`](docs/operacao/contas.md).
+
 Desenvolvimento sem Docker: veja [`backend/README.md`](backend/README.md) e [`frontend/README.md`](frontend/README.md).
 
 ## Contribuindo

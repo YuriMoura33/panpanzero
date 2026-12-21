@@ -62,3 +62,132 @@ button:focus-visible {
 		transition: none !important;
 	}
 }
+
+/* Telas de conta (entrar, convite, minha conta, membros). */
+.estreita {
+	max-width: 640px;
+	padding-block: 2.5rem 4rem;
+}
+.conta-ui {
+	padding-block: 2.5rem 4rem;
+}
+.conta-ui h1 {
+	margin: 0.2rem 0 0.8rem;
+}
+.conta-ui h2 {
+	font-size: 1.05rem;
+	margin: 0 0 0.5rem;
+}
+.conta-ui .bloco {
+	background: var(--surface);
+	border: 1px solid var(--line);
+	border-radius: var(--radius);
+	padding: 1.2rem 1.3rem;
+	margin-block: 1rem;
+	display: flex;
+	flex-direction: column;
+	gap: 0.8rem;
+}
+.conta-ui .bloco.perigo {
+	border-color: color-mix(in srgb, var(--mayday) 55%, var(--line));
+}
+.conta-ui label {
+	display: flex;
+	flex-direction: column;
+	gap: 0.3rem;
+	font-size: 0.9rem;
+}
+.conta-ui input:not([type='hidden']),
+.conta-ui select {
+	background: var(--bg);
+	color: var(--text);
+	border: 1px solid var(--line);
+	border-radius: 8px;
+	padding: 0.55rem 0.7rem;
+	font: inherit;
+	min-width: 0;
+}
+.conta-ui input:focus-visible,
+.conta-ui select:focus-visible {
+	outline: 2px solid var(--panpan);
+	outline-offset: 1px;
+}
+.conta-ui button {
+	align-self: flex-start;
+	background: var(--panpan);
+	color: #1a1205;
+	border: 0;
+	border-radius: 8px;
+	padding: 0.55rem 1rem;
+	font: inherit;
+	font-weight: 600;
+	cursor: pointer;
+}
+.conta-ui button.perigo {
+	background: var(--mayday);
+	color: #fff;
+}
+.conta-ui button.link {
+	background: none;
+	color: var(--panpan);
+	padding: 0;
+	font-weight: 500;
+	text-decoration: underline;
+}
+.conta-ui button.link.perigo {
+	color: var(--mayday);
+}
+.conta-ui .linha {
+	display: flex;
+	flex-flow: row wrap;
+	gap: 0.6rem;
+	align-items: center;
+}
+.conta-ui .coluna {
+	display: flex;
+	flex-direction: column;
+	gap: 0.6rem;
+}
+.conta-ui .ajuda {
+	color: var(--muted);
+	font-size: 0.88rem;
+	margin: 0;
+}
+.conta-ui .erro {
+	border-left: 3px solid var(--mayday);
+	padding: 0.5rem 0.8rem;
+	background: color-mix(in srgb, var(--mayday) 12%, transparent);
+	border-radius: 4px;
+}
+.conta-ui .ok {
+	border-left: 3px solid var(--rotina);
+	padding: 0.5rem 0.8rem;
+	background: color-mix(in srgb, var(--rotina) 12%, transparent);
+	border-radius: 4px;
+}
+.conta-ui .codigos {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+	gap: 0.4rem;
+	list-style: none;
+	padding: 0;
+	margin: 0;
+	font-family: var(--mono);
+}
+.conta-ui .segredo {
+	word-break: break-all;
+}
+.conta-ui img {
+	border-radius: 8px;
+	align-self: flex-start;
+}
+.atalhos-conta {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 1.2rem;
+	align-items: center;
+	margin-block: 0.5rem 1rem;
+}
+.atalhos-conta form {
+	margin: 0;
+}
