@@ -5,7 +5,7 @@ import type { ResultadoAnalise } from '../analise-email';
 import type { ResultadoIndicador } from '../analise-indicador';
 import type { Missao, PaginaVulnerabilidades, ResumoPainel } from '../painel';
 
-const API_URL = process.env.PANPAN_API_URL ?? 'http://localhost:8000';
+export const API_URL = process.env.PANPAN_API_URL ?? 'http://localhost:8000';
 
 export type ApiHealth = { estado: 'ok'; versao: string } | { estado: 'fora' };
 

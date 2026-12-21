@@ -5,8 +5,9 @@ aqui precisa de uma migração em `migrations/versions/` (os testes conferem).
 """
 
 from datetime import UTC, date, datetime
+from typing import Any
 
-from sqlalchemy import JSON, Date, DateTime, Dialect, MetaData, String, Text
+from sqlalchemy import JSON, Date, DateTime, Dialect, ForeignKey, MetaData, String, Text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from sqlalchemy.types import TypeDecorator
 
@@ -102,3 +103,68 @@ class AvaliacaoSsvc(Base):
     versao: Mapped[str | None] = mapped_column(String(16))
     avaliada_em: Mapped[datetime | None] = mapped_column(DataHoraUTC())  # data da CISA
     verificada_em: Mapped[datetime] = mapped_column(DataHoraUTC(), index=True)  # nossa consulta
+
+
+# --------------------------------------------------------------------------- contas
+# Coleta mínima (LGPD): e-mail, nome, preferências. Sem IP, sem rastreamento.
+
+
+class Usuario(Base):
+    __tablename__ = "usuario"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(String(254), unique=True)  # sempre minúsculo
+    nome: Mapped[str] = mapped_column(String(100))
+    papel: Mapped[str] = mapped_column(String(8))  # "dono" ou "membro"
+    senha_hash: Mapped[str | None] = mapped_column(Text)
+    # Segredo TOTP cifrado com a chave do servidor (PANPAN_CHAVE_SECRETA).
+    totp_segredo_cifrado: Mapped[str | None] = mapped_column(Text)
+    totp_ativo: Mapped[bool] = mapped_column(default=False)
+    # Último passo de 30 s aceito: impede reutilizar o mesmo código.
+    totp_ultimo_passo: Mapped[int | None]
+    preferencias: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    criado_em: Mapped[datetime] = mapped_column(DataHoraUTC())
+    ultimo_acesso_em: Mapped[datetime | None] = mapped_column(DataHoraUTC())
+
+
+class SessaoUsuario(Base):
+    """Sessão de login. Guardamos só o hash do token; o token fica no cookie do navegador."""
+
+    __tablename__ = "sessao_usuario"
+
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    usuario_id: Mapped[int] = mapped_column(
+        ForeignKey("usuario.id", ondelete="CASCADE"), index=True
+    )
+    estado: Mapped[str] = mapped_column(String(16))  # "pendente_2fa" ou "ativa"
+    criada_em: Mapped[datetime] = mapped_column(DataHoraUTC())
+    expira_em: Mapped[datetime] = mapped_column(DataHoraUTC())
+    ultimo_uso_em: Mapped[datetime] = mapped_column(DataHoraUTC())
+
+
+class Convite(Base):
+    """Link de uso único: cadastro por convite ou redefinição de acesso."""
+
+    __tablename__ = "convite"
+
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    tipo: Mapped[str] = mapped_column(String(16))  # "cadastro" ou "redefinicao"
+    email: Mapped[str] = mapped_column(String(254), index=True)
+    papel: Mapped[str] = mapped_column(String(8))
+    criado_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuario.id", ondelete="SET NULL"))
+    criado_em: Mapped[datetime] = mapped_column(DataHoraUTC())
+    expira_em: Mapped[datetime] = mapped_column(DataHoraUTC())
+    usado_em: Mapped[datetime | None] = mapped_column(DataHoraUTC())
+
+
+class CodigoRecuperacao(Base):
+    """Códigos de uso único para entrar se o celular com o autenticador for perdido."""
+
+    __tablename__ = "codigo_recuperacao"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    usuario_id: Mapped[int] = mapped_column(
+        ForeignKey("usuario.id", ondelete="CASCADE"), index=True
+    )
+    codigo_hash: Mapped[str] = mapped_column(String(64))
+    usado_em: Mapped[datetime | None] = mapped_column(DataHoraUTC())

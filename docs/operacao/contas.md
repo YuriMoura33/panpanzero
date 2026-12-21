@@ -1,0 +1,49 @@
+# Contas: primeiro dono, convites e recuperação
+
+As contas do Pan-Pan Zero são criadas **por convite**. Decisões e detalhes de segurança: [ADR 0008](../adr/0008-contas-por-convite.md).
+
+## 1. Antes de subir em produção
+
+Gere a chave que cifra os segredos de 2FA e coloque em `deploy/.env`:
+
+```sh
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+```
+
+```ini
+PANPAN_ENVIRONMENT=production
+PANPAN_CHAVE_SECRETA=<a chave gerada>
+```
+
+- Em produção, a API **não sobe** sem essa chave.
+- **Guarde uma cópia fora do servidor** (no seu gerenciador de senhas). Se a chave se perder, o 2FA de todos para de funcionar e cada pessoa precisa de um link de redefinição.
+- Nunca coloque a chave no repositório nem em mensagens.
+
+## 2. Criar o primeiro dono
+
+No servidor, com o Compose rodando:
+
+```sh
+docker compose exec api panpanzero-admin criar-dono voce@exemplo.com --site https://panpanzero.com.br
+```
+
+O comando imprime um link de uso único (vale 7 dias). Abra-o no navegador, escolha a senha e ative a verificação em duas etapas, que é obrigatória para o dono. Guarde os 10 códigos de recuperação.
+
+Em desenvolvimento, sem Docker: `panpanzero-admin criar-dono voce@exemplo.com` (o link aponta para `http://localhost:5173`).
+
+## 3. Convidar pessoas
+
+Em **Minha conta → Membros e convites**, informe o e-mail e o papel. O site mostra um link de uso único (7 dias), preso àquele e-mail. Envie pelo canal que preferir. Quem tiver o link cria a conta, então não o publique.
+
+## 4. Quando alguém perde a senha ou o celular
+
+- **Membro:** em **Membros e convites**, clique em **Redefinir acesso** e envie o link (vale 24 horas). A pessoa cria uma senha nova; o 2FA dela é desativado e todas as sessões são encerradas.
+- **Dono sem acesso:** use os códigos de recuperação no login. Se também os perdeu, no servidor:
+
+```sh
+docker compose exec api panpanzero-admin redefinir-acesso voce@exemplo.com --site https://panpanzero.com.br
+```
+
+## 5. Dados de cada pessoa (LGPD)
+
+Cada pessoa pode, em **Minha conta**, baixar todos os dados guardados sobre ela (JSON) e excluir a própria conta. O último dono não pode se excluir: convide outro dono antes.

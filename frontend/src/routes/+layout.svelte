@@ -5,7 +5,7 @@
 	import { resolve } from '$app/paths';
 	import type { LayoutProps } from './$types';
 
-	let { children }: LayoutProps = $props();
+	let { children, data }: LayoutProps = $props();
 
 	const links = [
 		{ path: '/exec', label: 'Visão executiva' },
@@ -40,6 +40,23 @@
 					{link.label}
 				</a>
 			{/each}
+			{#if data.conta}
+				<a
+					href={resolve('/conta')}
+					class="conta"
+					aria-current={page.url.pathname.startsWith('/conta') ? 'page' : undefined}
+				>
+					{data.conta.nome}
+				</a>
+			{:else}
+				<a
+					href={resolve('/entrar')}
+					class="conta"
+					aria-current={page.url.pathname === '/entrar' ? 'page' : undefined}
+				>
+					Entrar
+				</a>
+			{/if}
 		</nav>
 	</div>
 </header>
