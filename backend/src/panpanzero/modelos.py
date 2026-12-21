@@ -7,7 +7,17 @@ aqui precisa de uma migração em `migrations/versions/` (os testes conferem).
 from datetime import UTC, date, datetime
 from typing import Any
 
-from sqlalchemy import JSON, Date, DateTime, Dialect, ForeignKey, MetaData, String, Text
+from sqlalchemy import (
+    JSON,
+    Date,
+    DateTime,
+    Dialect,
+    ForeignKey,
+    MetaData,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from sqlalchemy.types import TypeDecorator
 
@@ -168,3 +178,38 @@ class CodigoRecuperacao(Base):
     )
     codigo_hash: Mapped[str] = mapped_column(String(64))
     usado_em: Mapped[datetime | None] = mapped_column(DataHoraUTC())
+
+
+class VinculoOAuth(Base):
+    """Conta do Google ou do GitHub ligada a um usuário que já existe (ADR 0009).
+
+    A chave é o identificador estável do provedor (`sub` no Google, `id` no GitHub),
+    nunca o e-mail, que pode mudar ou ser reaproveitado.
+    """
+
+    __tablename__ = "vinculo_oauth"
+    __table_args__ = (UniqueConstraint("provedor", "sujeito"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    usuario_id: Mapped[int] = mapped_column(
+        ForeignKey("usuario.id", ondelete="CASCADE"), index=True
+    )
+    provedor: Mapped[str] = mapped_column(String(16))  # "google" ou "github"
+    sujeito: Mapped[str] = mapped_column(String(255))
+    email: Mapped[str | None] = mapped_column(String(254))  # só para mostrar na tela
+    criado_em: Mapped[datetime] = mapped_column(DataHoraUTC())
+
+
+class EstadoOAuth(Base):
+    """Pedido de login em andamento: vale 10 minutos e é usado uma vez só."""
+
+    __tablename__ = "estado_oauth"
+
+    estado_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    provedor: Mapped[str] = mapped_column(String(16))
+    finalidade: Mapped[str] = mapped_column(String(16))  # "entrar" ou "vincular"
+    usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuario.id", ondelete="CASCADE"))
+    # Verificador PKCE e nonce, cifrados com a chave do servidor.
+    verificador_cifrado: Mapped[str] = mapped_column(Text)
+    nonce: Mapped[str] = mapped_column(String(64))
+    expira_em: Mapped[datetime] = mapped_column(DataHoraUTC(), index=True)

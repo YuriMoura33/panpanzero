@@ -37,13 +37,17 @@ Em **Minha conta → Membros e convites**, informe o e-mail e o papel. O site mo
 
 ## 4. Quando alguém perde a senha ou o celular
 
-- **Membro:** em **Membros e convites**, clique em **Redefinir acesso** e envie o link (vale 24 horas). A pessoa cria uma senha nova; o 2FA dela é desativado e todas as sessões são encerradas.
+- **Membro:** em **Membros e convites**, clique em **Redefinir acesso** e envie o link (vale 24 horas). A pessoa cria uma senha nova; o 2FA dela é desativado, as contas do Google e do GitHub ligadas são desligadas e todas as sessões são encerradas.
 - **Dono sem acesso:** use os códigos de recuperação no login. Se também os perdeu, no servidor:
 
 ```sh
 docker compose exec api panpanzero-admin redefinir-acesso voce@exemplo.com --site https://panpanzero.com.br
 ```
 
-## 5. Dados de cada pessoa (LGPD)
+## 5. Entrar com Google ou GitHub
+
+Opcional. Depois de criar os apps OAuth ([passo a passo](login-google-github.md)), cada pessoa pode ligar a própria conta do Google ou do GitHub em **Minha conta** e passar a entrar com ela. O provedor não cria contas: o cadastro continua só por convite.
+
+## 6. Dados de cada pessoa (LGPD)
 
 Cada pessoa pode, em **Minha conta**, baixar todos os dados guardados sobre ela (JSON) e excluir a própria conta. O último dono não pode se excluir: convide outro dono antes.

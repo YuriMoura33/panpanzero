@@ -1,11 +1,31 @@
 import { fail, redirect } from '@sveltejs/kit';
-import { apagarSessao, chamar, conferirSenhas, texto } from '../../lib/server/conta';
+import {
+	apagarSessao,
+	chamar,
+	conferirSenhas,
+	gravarPedidoOAuth,
+	irParaProvedor,
+	listarProvedores,
+	provedorValido,
+	texto,
+	type VinculoOAuth
+} from '../../lib/server/conta';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = ({ locals }) => {
+export const load: PageServerLoad = async ({ locals, fetch, url }) => {
 	if (!locals.usuario) redirect(303, '/entrar');
 	if (locals.usuario.precisa_ativar_2fa) redirect(303, '/conta/2fa');
-	return { usuario: locals.usuario };
+	const [provedores, vinculos] = await Promise.all([
+		listarProvedores(fetch),
+		chamar<VinculoOAuth[]>(fetch, 'GET', '/oauth/vinculos', { token: locals.token })
+	]);
+	const ligado = url.searchParams.get('ligado');
+	return {
+		usuario: locals.usuario,
+		provedores,
+		vinculos: vinculos.ok ? vinculos.dados : [],
+		ligado: ligado && provedorValido(ligado) ? ligado : null
+	};
 };
 
 export const actions = {
@@ -44,6 +64,34 @@ export const actions = {
 		);
 		if (!resposta.ok) return fail(resposta.status, { secao: 'codigos', erro: resposta.mensagem });
 		return { secao: 'codigos', codigos: resposta.dados.codigos_recuperacao };
+	},
+	ligar: async ({ request, locals, fetch, cookies }) => {
+		const dados = await request.formData();
+		const provedor = texto(dados, 'provedor');
+		if (!provedorValido(provedor))
+			return fail(400, { secao: 'ligar', erro: 'Provedor desconhecido.' });
+		const resposta = await chamar<{ url: string; estado: string }>(
+			fetch,
+			'POST',
+			`/oauth/${provedor}/vincular`,
+			{
+				token: locals.token,
+				corpo: { senha: texto(dados, 'senha'), codigo: texto(dados, 'codigo') || null }
+			}
+		);
+		if (!resposta.ok) return fail(resposta.status, { secao: 'ligar', erro: resposta.mensagem });
+		gravarPedidoOAuth(cookies, provedor, resposta.dados.estado);
+		irParaProvedor(resposta.dados.url);
+	},
+	desligar: async ({ request, locals, fetch }) => {
+		const provedor = texto(await request.formData(), 'provedor');
+		if (!provedorValido(provedor))
+			return fail(400, { secao: 'ligar', erro: 'Provedor desconhecido.' });
+		const resposta = await chamar(fetch, 'POST', `/oauth/${provedor}/desvincular`, {
+			token: locals.token
+		});
+		if (!resposta.ok) return fail(resposta.status, { secao: 'ligar', erro: resposta.mensagem });
+		return { secao: 'ligar', ok: 'Conta desligada.' };
 	},
 	excluir: async ({ request, locals, fetch, cookies }) => {
 		const dados = await request.formData();

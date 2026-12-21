@@ -27,7 +27,14 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from panpanzero.config import get_settings
-from panpanzero.modelos import CodigoRecuperacao, Convite, SessaoUsuario, Usuario
+from panpanzero.modelos import (
+    CodigoRecuperacao,
+    Convite,
+    EstadoOAuth,
+    SessaoUsuario,
+    Usuario,
+    VinculoOAuth,
+)
 
 SENHA_MIN = 15
 SENHA_MAX = 128
@@ -385,9 +392,17 @@ def aceitar_convite(sessao: Session, token: str, nome: str, senha: str) -> Usuar
         usuario.totp_segredo_cifrado = None
         usuario.totp_ultimo_passo = None
         sessao.execute(delete(CodigoRecuperacao).where(CodigoRecuperacao.usuario_id == usuario.id))
+        # E desliga Google e GitHub: a conta ligada pode ser a causa do problema.
+        apagar_vinculos(sessao, usuario)
         encerrar_sessoes(sessao, usuario)
     convite.usado_em = momento
     return usuario
+
+
+def apagar_vinculos(sessao: Session, usuario: Usuario) -> None:
+    """Remove as contas do Google e do GitHub ligadas e os pedidos de login em andamento."""
+    sessao.execute(delete(VinculoOAuth).where(VinculoOAuth.usuario_id == usuario.id))
+    sessao.execute(delete(EstadoOAuth).where(EstadoOAuth.usuario_id == usuario.id))
 
 
 def excluir_conta(sessao: Session, usuario: Usuario) -> None:
@@ -399,6 +414,7 @@ def excluir_conta(sessao: Session, usuario: Usuario) -> None:
             )
     encerrar_sessoes(sessao, usuario)
     sessao.execute(delete(CodigoRecuperacao).where(CodigoRecuperacao.usuario_id == usuario.id))
+    apagar_vinculos(sessao, usuario)
     for convite in sessao.scalars(select(Convite).where(Convite.criado_por_id == usuario.id)):
         convite.criado_por_id = None
     sessao.execute(delete(Convite).where(Convite.email == usuario.email))

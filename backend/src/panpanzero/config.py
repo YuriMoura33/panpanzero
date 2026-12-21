@@ -25,6 +25,17 @@ class Settings(BaseSettings):
     # Chave Fernet que cifra os segredos de 2FA. Obrigatória em produção. Gere com:
     # python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
     chave_secreta: SecretStr | None = None
+    # Endereço público do site. O retorno do Google e do GitHub vai para
+    # <site_url>/entrar/oauth/<provedor>/retorno, que precisa estar cadastrado no app OAuth.
+    site_url: str = "http://localhost:5173"
+    # Login com Google e GitHub (ADR 0009): cada provedor só aparece com as duas variáveis.
+    google_client_id: str | None = None
+    google_client_secret: SecretStr | None = None
+    github_client_id: str | None = None
+    github_client_secret: SecretStr | None = None
+    # Só para desenvolvimento e testes: troca os endereços dos provedores por um
+    # simulador local. Ignorado quando environment=production.
+    oauth_simulado_url: str | None = None
 
 
 @lru_cache

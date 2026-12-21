@@ -14,7 +14,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from panpanzero import contas
+from panpanzero import contas, oauth
+from panpanzero.api_v1 import ClienteHttpDep
 from panpanzero.contas import LIMITE, ContaError
 from panpanzero.db import obter_sessao
 from panpanzero.modelos import Convite, SessaoUsuario, Usuario
@@ -297,6 +298,10 @@ def exportar(usuario: UsuarioDep, sessao: SessaoDep) -> Response:
             }
             for s in sessoes
         ],
+        "contas_ligadas": [
+            {"provedor": v.provedor, "email": v.email, "criado_em": v.criado_em.isoformat()}
+            for v in oauth.vinculos(sessao, usuario)
+        ],
         "convites_criados": [
             {"email": c.email, "tipo": c.tipo, "criado_em": c.criado_em.isoformat()}
             for c in convites
@@ -418,4 +423,111 @@ def remover_membro(dados: AlvoMembro, dono: DonoDep, sessao: SessaoDep) -> Respo
     if alvo is None:
         raise HTTPException(status_code=404, detail="Não existe conta com esse e-mail.")
     _executar(sessao, lambda: contas.excluir_conta(sessao, alvo))
+    return Response(status_code=204)
+
+
+# ------------------------------------------------------ Google e GitHub (ADR 0009)
+
+ProvedorPath = Literal["google", "github"]
+
+
+class ProvedorOut(BaseModel):
+    nome: str
+    rotulo: str
+
+
+@router.get("/oauth/provedores", response_model=list[ProvedorOut])
+def provedores_oauth() -> list[ProvedorOut]:
+    """Provedores configurados neste servidor. Sem configuração, a lista vem vazia."""
+    return [ProvedorOut(nome=p.nome, rotulo=p.rotulo) for p in oauth.habilitados()]
+
+
+class InicioOAuth(BaseModel):
+    url: str
+    estado: str
+
+
+@router.post("/oauth/{provedor}/entrar", response_model=InicioOAuth)
+def oauth_entrar(provedor: ProvedorPath, sessao: SessaoDep) -> InicioOAuth:
+    url, estado = _executar(sessao, lambda: oauth.iniciar(sessao, provedor, "entrar"))
+    return InicioOAuth(url=url, estado=estado)
+
+
+@router.post("/oauth/{provedor}/vincular", response_model=InicioOAuth)
+def oauth_vincular(
+    provedor: ProvedorPath, dados: Confirmacao, usuario: UsuarioDep, sessao: SessaoDep
+) -> InicioOAuth:
+    """Ligar uma conta externa pede a senha (e o código, com 2FA ativo)."""
+    _confirmar_identidade(sessao, usuario, dados)
+    url, estado = _executar(sessao, lambda: oauth.iniciar(sessao, provedor, "vincular", usuario))
+    return InicioOAuth(url=url, estado=estado)
+
+
+class RetornoOAuth(BaseModel):
+    estado: str = Field(max_length=128)
+    codigo: str = Field(max_length=2048)
+
+
+class ConclusaoOAuth(BaseModel):
+    finalidade: Literal["entrar", "vincular"]
+    sessao: SessaoOut | None = None
+
+
+@router.post("/oauth/{provedor}/concluir", response_model=ConclusaoOAuth)
+def oauth_concluir(
+    provedor: ProvedorPath, dados: RetornoOAuth, sessao: SessaoDep, cliente: ClienteHttpDep
+) -> ConclusaoOAuth:
+    rotulo = oauth.PROVEDORES[provedor].rotulo
+    try:
+        resultado = oauth.concluir(sessao, cliente, provedor, dados.estado, dados.codigo)
+    except ContaError as erro:
+        raise _erro(erro) from erro
+    if resultado.finalidade == "vincular":
+        usuario = sessao.get(Usuario, resultado.usuario_id) if resultado.usuario_id else None
+        if usuario is None:
+            raise HTTPException(status_code=400, detail="Entre de novo para ligar a conta.")
+        _executar(sessao, lambda: oauth.vincular(sessao, usuario, provedor, resultado.identidade))
+        return ConclusaoOAuth(finalidade="vincular")
+    achado = oauth.usuario_vinculado(sessao, provedor, resultado.identidade.sujeito)
+    if achado is None:
+        raise HTTPException(
+            status_code=403,
+            detail=(
+                f"Esta conta do {rotulo} não está ligada a nenhum usuário. Entre com e-mail e "
+                f"senha e ligue o {rotulo} em Minha conta."
+            ),
+        )
+    pendente = achado.totp_ativo
+    token = contas.criar_sessao(sessao, achado, pendente_2fa=pendente)
+    sessao.commit()
+    return ConclusaoOAuth(
+        finalidade="entrar",
+        sessao=SessaoOut(estado="pendente_2fa" if pendente else "ativa", token=token),
+    )
+
+
+class VinculoOut(BaseModel):
+    provedor: str
+    rotulo: str
+    email: str | None
+    criado_em: datetime
+
+
+@router.get("/oauth/vinculos", response_model=list[VinculoOut])
+def oauth_vinculos(usuario: UsuarioDep, sessao: SessaoDep) -> list[VinculoOut]:
+    return [
+        VinculoOut(
+            provedor=v.provedor,
+            rotulo=oauth.PROVEDORES[v.provedor].rotulo,
+            email=v.email,
+            criado_em=v.criado_em,
+        )
+        for v in oauth.vinculos(sessao, usuario)
+    ]
+
+
+@router.post("/oauth/{provedor}/desvincular", status_code=204)
+def oauth_desvincular(provedor: ProvedorPath, usuario: UsuarioDep, sessao: SessaoDep) -> Response:
+    oauth.desvincular(sessao, usuario, provedor)
+    sessao.commit()
     return Response(status_code=204)

@@ -53,6 +53,21 @@
 			</label>
 			<button type="submit">Entrar</button>
 		</form>
+		{#if data.provedores.length}
+			<div class="bloco provedores">
+				{#each data.provedores as p (p.nome)}
+					<form method="POST" action="?/oauth">
+						<input type="hidden" name="provedor" value={p.nome} />
+						<button type="submit" class="secundario">Entrar com {p.rotulo}</button>
+					</form>
+				{/each}
+				<p class="ajuda">
+					Funciona depois que você ligar a conta do {data.provedores
+						.map((p) => p.rotulo)
+						.join(' ou do ')} em Minha conta.
+				</p>
+			</div>
+		{/if}
 		<p class="ajuda">
 			As contas são criadas por convite. Esqueceu a senha? Peça ao dono da instalação um link de
 			redefinição.
