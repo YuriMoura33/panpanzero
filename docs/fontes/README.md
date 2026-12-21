@@ -20,6 +20,8 @@ Verificação feita em **19/12/2026** (CISA Vulnrichment em 21/12/2026). Termos 
 | FIRST EPSS | Aprovada com condições | Uso livre, atribuição pedida | **Não**, até confirmação | B2 |
 | CERT.br (RSS) | Aprovada com condições | CC BY-NC-ND 4.0 | Só título, data e link | A2 |
 | Shodan InternetDB (consulta sob demanda) | Aprovada com condições | Grátis para uso não comercial | Não (só exibe a consulta) | B2 |
+| VirusTotal (só modo pessoal) | Aprovada com condições | API pública: uso não comercial | Não (só o dono vê) | A2 |
+| AbuseIPDB (só modo pessoal) | Aprovada com condições | Plano gratuito: projeto pessoal não comercial | Não (só o dono vê) | B2 |
 | abuse.ch (URLhaus, ThreatFox, MalwareBazaar) | Pendente | Termos próprios; exige chave | Não | B2 |
 | Ransomware.live | Pendente | Termos próprios; exige chave | Não | C3 |
 | CTIR Gov | Não verificada | Site em manutenção | — | — |
@@ -35,6 +37,24 @@ A coluna **Admiralty** é uma avaliação do projeto, não da fonte. A letra med
 - **Condições no código:** link para o Shodan em cada resultado; nenhum dado é guardado nem reexportado; uso não comercial.
 - **Admiralty B2:** fonte geralmente confiável; dados atualizados uma vez por semana.
 - **Fonte:** https://internetdb.shodan.io/
+
+### VirusTotal (modo pessoal)
+
+- **O que é:** resultado de dezenas de motores antivírus e de reputação para um hash, IP, domínio ou URL. Consulta sob demanda, só no modo pessoal (ADR 0010).
+- **Termos (verificados em 21/12/2026):** a [API pública](https://docs.virustotal.com/reference/public-vs-premium-api) é gratuita, limitada a 4 requisições por minuto e 500 por dia, e "must not be used in commercial products or services". Também não pode ser usada em fluxos de empresa que não contribuem arquivos novos, nem com várias contas para somar cota.
+- **Condições no código:** só o dono, logado com 2FA, vê o resultado, com a chave dele; o site público nunca consulta; nada é enviado (sem upload de arquivo nem nova varredura de URL); limite local de 4 por minuto e 500 por dia; resposta com `cache-control: no-store`.
+- **Interpretação do projeto:** 3 ou mais motores com "malicious" = malicioso; 1 ou 2, ou algum "suspicious" = suspeito.
+- **Admiralty A2:** agrega muitos motores conhecidos (A); detecções isoladas podem ser falso positivo (2).
+- **Implementação:** [`backend/src/panpanzero/reputacao/virustotal.py`](../../backend/src/panpanzero/reputacao/virustotal.py).
+
+### AbuseIPDB (modo pessoal)
+
+- **O que é:** denúncias de abuso (varredura, força bruta, spam) feitas pela comunidade contra um IP, com uma confiança de 0 a 100. Consulta sob demanda, só no modo pessoal (ADR 0010).
+- **Termos (verificados em 21/12/2026):** o [plano gratuito](https://www.abuseipdb.com/legal) é para "non-commercial personal projects", com uma conta por pessoa; os termos proíbem reproduzir ou republicar os dados. A [documentação](https://docs.abuseipdb.com/) dá 1.000 consultas CHECK por dia, zerando à meia-noite UTC.
+- **Condições no código:** só o dono vê; janela de 90 dias; limite local de 1.000 por dia; resposta com `cache-control: no-store`.
+- **Interpretação do projeto:** confiança a partir de 75% = malicioso; de 25% a 74% = suspeito.
+- **Admiralty B2:** base comunitária grande e moderada (B); denúncias podem ser imprecisas (2).
+- **Implementação:** [`backend/src/panpanzero/reputacao/abuseipdb.py`](../../backend/src/panpanzero/reputacao/abuseipdb.py).
 
 ### CISA KEV (Known Exploited Vulnerabilities)
 

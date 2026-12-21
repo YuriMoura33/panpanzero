@@ -48,6 +48,10 @@ docker compose exec api panpanzero-admin redefinir-acesso voce@exemplo.com --sit
 
 Opcional. Depois de criar os apps OAuth ([passo a passo](login-google-github.md)), cada pessoa pode ligar a própria conta do Google ou do GitHub em **Minha conta** e passar a entrar com ela. O provedor não cria contas: o cadastro continua só por convite.
 
-## 6. Dados de cada pessoa (LGPD)
+## 6. Modo pessoal
+
+O dono, logado com 2FA, também consulta o VirusTotal e o AbuseIPDB na página **Analisar indicador**, com as próprias chaves. Membros não usam o modo pessoal. Passo a passo: [modo-pessoal.md](modo-pessoal.md).
+
+## 7. Dados de cada pessoa (LGPD)
 
 Cada pessoa pode, em **Minha conta**, baixar todos os dados guardados sobre ela (JSON) e excluir a própria conta. O último dono não pode se excluir: convide outro dono antes.

@@ -13,6 +13,7 @@ export type ResultadoFonte = {
 	resumo: string;
 	sinais: string[];
 	dados: Record<string, unknown>;
+	detalhes: { rotulo: string; valor: string }[];
 	link: string | null;
 	consultado_em: string;
 };

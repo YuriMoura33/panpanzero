@@ -13,7 +13,7 @@ A análise de indicadores consulta serviços de reputação sob demanda (um IP, 
 
 1. Cada serviço vira um plugin em `backend/src/panpanzero/reputacao/`, com um manifesto que declara: tipos de indicador aceitos, se exige chave e **`uso_publico`** (os termos permitem mostrar o resultado a qualquer visitante?).
 2. O site público consulta só plugins com `uso_publico=True`. Os demais aparecem como "disponível só no modo pessoal".
-3. O modo pessoal (só o dono da instalação, com login e as próprias chaves) entra junto com o login do MVP.
+3. O modo pessoal (só o dono da instalação, com login e as próprias chaves) entra junto com o login do MVP. Detalhado na [ADR 0010](0010-modo-pessoal.md).
 4. Arquivos nunca são enviados: o navegador calcula o SHA-256 e só o hash é consultado. Nenhum plugin envia amostras a sandboxes.
 5. O indicador não é gravado. O resultado de cada fonte fica num cache em memória por 1 hora, para não repetir consultas a serviços gratuitos. Falhas não entram no cache.
 6. CVEs encontrados num IP são cruzados com o catálogo CISA KEV já coletado.

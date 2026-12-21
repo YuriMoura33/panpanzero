@@ -49,14 +49,20 @@ export async function analisarEmail(
 export type RespostaIndicador =
 	{ ok: true; resultado: ResultadoIndicador } | { ok: false; status: number; mensagem: string };
 
-/** Consulta um indicador nas fontes de reputação de uso público. */
+/**
+ * Consulta um indicador. Sem token, só nas fontes de uso público. Com o token do dono,
+ * no modo pessoal, que inclui as fontes de uso só pessoal (ADR 0010).
+ */
 export async function analisarIndicador(
 	fetchFn: typeof fetch,
-	valor: string
+	valor: string,
+	token: string | null = null
 ): Promise<RespostaIndicador> {
-	const url = `${API_URL}/v1/analise/indicador?valor=${encodeURIComponent(valor)}`;
+	const caminho = token ? '/v1/conta/analise/indicador' : '/v1/analise/indicador';
+	const url = `${API_URL}${caminho}?valor=${encodeURIComponent(valor)}`;
+	const headers: Record<string, string> = token ? { authorization: `Bearer ${token}` } : {};
 	try {
-		const resposta = await fetchFn(url, { signal: AbortSignal.timeout(30000) });
+		const resposta = await fetchFn(url, { headers, signal: AbortSignal.timeout(30000) });
 		if (resposta.ok) return { ok: true, resultado: (await resposta.json()) as ResultadoIndicador };
 		const erro = (await resposta.json().catch(() => ({}))) as { detail?: unknown };
 		const mensagem =

@@ -63,6 +63,24 @@ describe('analisarIndicador', () => {
 		);
 	});
 
+	it('no modo pessoal usa a rota da conta e envia o token', async () => {
+		const fetchFn = vi.fn<typeof fetch>(() =>
+			Promise.resolve(Response.json({ veredito: { classificacao: 'malicioso' } }))
+		);
+		await analisarIndicador(fetchFn, '8.8.8.8', 'token-do-dono');
+		const [url, opcoes] = fetchFn.mock.calls[0];
+		expect(url).toContain('/v1/conta/analise/indicador?valor=8.8.8.8');
+		expect((opcoes?.headers as Record<string, string>).authorization).toBe('Bearer token-do-dono');
+	});
+
+	it('sem token não envia cabeçalho de autorização', async () => {
+		const fetchFn = vi.fn<typeof fetch>(() => Promise.resolve(Response.json({})));
+		await analisarIndicador(fetchFn, '8.8.8.8');
+		const [url, opcoes] = fetchFn.mock.calls[0];
+		expect(url).not.toContain('/v1/conta/');
+		expect(opcoes?.headers).toEqual({});
+	});
+
 	it('repassa a explicação quando o indicador é recusado', async () => {
 		const fetchFn = vi.fn<typeof fetch>(() =>
 			Promise.resolve(Response.json({ detail: 'IP privado' }, { status: 422 }))
