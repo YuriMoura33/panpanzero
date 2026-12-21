@@ -9,12 +9,12 @@ from collections.abc import Callable
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from panpanzero import contas, oauth
+from panpanzero import contas, email_envio, emails, oauth
 from panpanzero.analise_indicador import ResultadoIndicador, analisar_indicador
 from panpanzero.api_v1 import ClienteHttpDep
 from panpanzero.contas import LIMITE, ContaError
@@ -195,7 +195,11 @@ class TrocaSenha(BaseModel):
 
 @router.post("/senha", status_code=204)
 def trocar_senha(
-    dados: TrocaSenha, logado: LogadoDep, usuario: UsuarioDep, sessao: SessaoDep
+    dados: TrocaSenha,
+    logado: LogadoDep,
+    usuario: UsuarioDep,
+    sessao: SessaoDep,
+    tarefas: BackgroundTasks,
 ) -> Response:
     if not contas.conferir_senha(usuario, dados.senha_atual):
         raise HTTPException(status_code=401, detail="A senha atual está incorreta.")
@@ -206,6 +210,7 @@ def trocar_senha(
         contas.encerrar_sessoes(sessao, usuario, exceto=logado[0].token_hash)
 
     _executar(sessao, acao)
+    tarefas.add_task(emails.enviar_aviso, usuario.email, "senha")
     return Response(status_code=204)
 
 
@@ -230,7 +235,9 @@ def iniciar_2fa(logado: LogadoDep, sessao: SessaoDep) -> Inicio2fa:
 
 
 @router.post("/2fa/confirmar", response_model=Codigos)
-def confirmar_2fa(dados: Codigo, logado: LogadoDep, sessao: SessaoDep) -> Codigos:
+def confirmar_2fa(
+    dados: Codigo, logado: LogadoDep, sessao: SessaoDep, tarefas: BackgroundTasks
+) -> Codigos:
     usuario = logado[1]
     alvo = f"2fa:{usuario.id}"
     if LIMITE.bloqueado(alvo):
@@ -242,6 +249,7 @@ def confirmar_2fa(dados: Codigo, logado: LogadoDep, sessao: SessaoDep) -> Codigo
         sessao.rollback()
         raise _erro(erro) from erro
     sessao.commit()
+    tarefas.add_task(emails.enviar_aviso, usuario.email, "2fa")
     return Codigos(codigos_recuperacao=codigos)
 
 
@@ -268,12 +276,15 @@ def _confirmar_identidade(sessao: Session, usuario: Usuario, dados: Confirmacao)
 
 
 @router.post("/2fa/codigos", response_model=Codigos)
-def novos_codigos(dados: Confirmacao, usuario: UsuarioDep, sessao: SessaoDep) -> Codigos:
+def novos_codigos(
+    dados: Confirmacao, usuario: UsuarioDep, sessao: SessaoDep, tarefas: BackgroundTasks
+) -> Codigos:
     if not usuario.totp_ativo:
         raise HTTPException(status_code=400, detail="Ative a verificação em duas etapas antes.")
     _confirmar_identidade(sessao, usuario, dados)
     codigos = contas.gerar_codigos_recuperacao(sessao, usuario)
     sessao.commit()
+    tarefas.add_task(emails.enviar_aviso, usuario.email, "codigos")
     return Codigos(codigos_recuperacao=codigos)
 
 
@@ -319,9 +330,13 @@ def exportar(usuario: UsuarioDep, sessao: SessaoDep) -> Response:
 
 
 @router.post("/excluir", status_code=204)
-def excluir(dados: Confirmacao, usuario: UsuarioDep, sessao: SessaoDep) -> Response:
+def excluir(
+    dados: Confirmacao, usuario: UsuarioDep, sessao: SessaoDep, tarefas: BackgroundTasks
+) -> Response:
     _confirmar_identidade(sessao, usuario, dados)
+    email = usuario.email
     _executar(sessao, lambda: contas.excluir_conta(sessao, usuario))
+    tarefas.add_task(emails.enviar_aviso, email, "excluida")
     return Response(status_code=204)
 
 
@@ -369,11 +384,20 @@ class LinkOut(BaseModel):
     caminho: str
     email: str
     expira_em: datetime
+    # True se o servidor de e-mail aceitou a mensagem com o link (ADR 0011).
+    # False quando o e-mail não está configurado ou falhou: o dono copia o link.
+    email_enviado: bool = False
 
 
 def _link(sessao: Session, token: str) -> LinkOut:
     convite = contas.convite_valido(sessao, token)
-    return LinkOut(caminho=f"/convite/{token}", email=convite.email, expira_em=convite.expira_em)
+    caminho = f"/convite/{token}"
+    enviado = email_envio.configurado() and emails.enviar_convite(
+        convite.email, caminho, convite.expira_em, redefinicao=convite.tipo == "redefinicao"
+    )
+    return LinkOut(
+        caminho=caminho, email=convite.email, expira_em=convite.expira_em, email_enviado=enviado
+    )
 
 
 @router.post("/convites", response_model=LinkOut)
@@ -418,7 +442,9 @@ def redefinir_acesso(dados: AlvoMembro, dono: DonoDep, sessao: SessaoDep) -> Lin
 
 
 @router.post("/membros/remover", status_code=204)
-def remover_membro(dados: AlvoMembro, dono: DonoDep, sessao: SessaoDep) -> Response:
+def remover_membro(
+    dados: AlvoMembro, dono: DonoDep, sessao: SessaoDep, tarefas: BackgroundTasks
+) -> Response:
     email = contas.normalizar_email(dados.email)
     if email == dono.email:
         raise HTTPException(status_code=400, detail="Para excluir a sua conta, use Minha conta.")
@@ -426,6 +452,7 @@ def remover_membro(dados: AlvoMembro, dono: DonoDep, sessao: SessaoDep) -> Respo
     if alvo is None:
         raise HTTPException(status_code=404, detail="Não existe conta com esse e-mail.")
     _executar(sessao, lambda: contas.excluir_conta(sessao, alvo))
+    tarefas.add_task(emails.enviar_aviso, email, "removida")
     return Response(status_code=204)
 
 
@@ -478,7 +505,11 @@ class ConclusaoOAuth(BaseModel):
 
 @router.post("/oauth/{provedor}/concluir", response_model=ConclusaoOAuth)
 def oauth_concluir(
-    provedor: ProvedorPath, dados: RetornoOAuth, sessao: SessaoDep, cliente: ClienteHttpDep
+    provedor: ProvedorPath,
+    dados: RetornoOAuth,
+    sessao: SessaoDep,
+    cliente: ClienteHttpDep,
+    tarefas: BackgroundTasks,
 ) -> ConclusaoOAuth:
     rotulo = oauth.PROVEDORES[provedor].rotulo
     try:
@@ -490,6 +521,7 @@ def oauth_concluir(
         if usuario is None:
             raise HTTPException(status_code=400, detail="Entre de novo para ligar a conta.")
         _executar(sessao, lambda: oauth.vincular(sessao, usuario, provedor, resultado.identidade))
+        tarefas.add_task(emails.enviar_aviso, usuario.email, f"ligada_{provedor}")
         return ConclusaoOAuth(finalidade="vincular")
     achado = oauth.usuario_vinculado(sessao, provedor, resultado.identidade.sujeito)
     if achado is None:
@@ -530,9 +562,14 @@ def oauth_vinculos(usuario: UsuarioDep, sessao: SessaoDep) -> list[VinculoOut]:
 
 
 @router.post("/oauth/{provedor}/desvincular", status_code=204)
-def oauth_desvincular(provedor: ProvedorPath, usuario: UsuarioDep, sessao: SessaoDep) -> Response:
+def oauth_desvincular(
+    provedor: ProvedorPath, usuario: UsuarioDep, sessao: SessaoDep, tarefas: BackgroundTasks
+) -> Response:
+    ligada = any(v.provedor == provedor for v in oauth.vinculos(sessao, usuario))
     oauth.desvincular(sessao, usuario, provedor)
     sessao.commit()
+    if ligada:
+        tarefas.add_task(emails.enviar_aviso, usuario.email, f"desligada_{provedor}")
     return Response(status_code=204)
 
 
