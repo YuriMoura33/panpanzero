@@ -144,6 +144,6 @@ gh attestation verify oci://ghcr.io/yurimoura33/panpanzero-backend:sha-yyyyyyy -
 
 ## 11. Pendências conhecidas
 
-- **Backup do banco:** ainda não existe. É o próximo passo.
+- **Backup do banco:** configure logo depois de subir, seguindo [backup.md](backup.md).
 - **VM ociosa:** a Oracle pode recuperar VMs Always Free que fiquem 7 dias abaixo de 20% de uso. Veja o ADR 0013.
 - **Saída do sandbox do SES:** agora que o site tem endereço, já dá para pedir ([email-ses.md](email-ses.md), passo 8).

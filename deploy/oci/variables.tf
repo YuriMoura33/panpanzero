@@ -51,3 +51,9 @@ variable "ubuntu_versao" {
   type        = string
   default     = "24.04"
 }
+
+variable "backup_link_expira_em" {
+  description = "Validade do link de envio dos backups (RFC 3339). Renove antes de vencer."
+  type        = string
+  default     = "2027-12-31T23:59:59Z"
+}
